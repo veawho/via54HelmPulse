@@ -1,5 +1,11 @@
 # via54HelmPulse — 纬舵全域归因与线索雷达
 
+<!-- via54Lab-tagline:start -->
+> **哪条评论要买单，哪笔订单谁带来，一眼见底。**
+>
+> *See the click, the comment, and the sale—all in one thread.*
+<!-- via54Lab-tagline:end -->
+
 > **独立可安装产品线（[`via54Helm`](../via54Helm) 生态 M4 + M7）**，完整闭环「访客与 IP 识别 → 短链与社媒免短链采集 → 19 平台电商 GMV → 评论挖线索 → 5 阶段 CRM 成交归因」。
 
 ## 包含组件
