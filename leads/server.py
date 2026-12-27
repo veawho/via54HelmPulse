@@ -263,8 +263,8 @@ class LeadsApp:
         return {
             "auto_push_enabled": stored.get("auto_push_enabled") or os.environ.get("VIA54_NTFY_AUTO_PUSH", "1"),
             "ntfy_url": (stored.get("ntfy_url") or os.environ.get("VIA54_NTFY_URL") or "http://127.0.0.1:8580").rstrip("/"),
-            "sales_ntfy_topic": stored.get("sales_ntfy_topic") or os.environ.get("VIA54_NTFY_TOPIC") or "via54-omnihub",
-            "pv_ntfy_topic": stored.get("pv_ntfy_topic") or os.environ.get("VIA54_PV_NTFY_TOPIC") or "via54-omnihub-pv",
+            "sales_ntfy_topic": stored.get("sales_ntfy_topic") or os.environ.get("VIA54_NTFY_TOPIC") or "via54-helm",
+            "pv_ntfy_topic": stored.get("pv_ntfy_topic") or os.environ.get("VIA54_PV_NTFY_TOPIC") or "via54-helm-pv",
             "sales_feishu_webhook": stored.get("sales_feishu_webhook") or os.environ.get("VIA54_SALES_FEISHU_WEBHOOK", ""),
             "pv_feishu_webhook": stored.get("pv_feishu_webhook") or os.environ.get("VIA54_PV_FEISHU_WEBHOOK", ""),
             "pv_email_to": stored.get("pv_email_to") or os.environ.get("VIA54_PV_EMAIL_TO", "pv-safety@company.com"),
@@ -357,7 +357,7 @@ class LeadsApp:
                 url,
                 data=message.encode("utf-8"),
                 headers={
-                    "Title": title.encode("ascii", "ignore").decode() or "via54OmniHub Alert",
+                    "Title": title.encode("ascii", "ignore").decode() or "via54Helm Alert",
                     "Priority": priority,
                     "Tags": tags,
                 },
@@ -491,7 +491,7 @@ class LeadsApp:
         elif tier == "HOT":
             self.push_sales_alert_async(
                 lead_obj,
-                f"via54OmniHub HOT Lead ({plat})",
+                f"via54Helm HOT Lead ({plat})",
                 f"高意向客户 {contact} ({company or '个人'}) [{score}分]\n来源: {plat}\n原话: {msg[:120]}",
                 priority="high",
             )
@@ -534,7 +534,7 @@ class LeadsApp:
         )
         self.push_sales_alert_async(
             {"lead_id": lead_id, "content_id": cid, "source_platform": plat, "contact_name": cname, "company": comp, "message": f"已成单入账 ¥{amount_rmb:,.0f}", "intent_tier": "HOT", "intent_score": 100},
-            f"via54OmniHub Deal Won RMB {int(amount_rmb)}",
+            f"via54Helm Deal Won RMB {int(amount_rmb)}",
             f"客户线索 {lead_id} 已成单入账 ¥{amount_rmb:,.0f}（来源 {plat}）",
             priority="default",
         )
@@ -584,8 +584,8 @@ class LeadsApp:
         rt = self.get_routing_public()
         ntfy_base = os.environ.get("VIA54_NTFY_URL", "http://127.0.0.1:8090").rstrip("/")
         return {
-            "ntfy_sales": {"ok": bool(rt.get("sales_ntfy_topic")), "endpoint": f"{ntfy_base}/{rt.get('sales_ntfy_topic') or 'via54-omnihub'}"},
-            "ntfy_pv": {"ok": bool(rt.get("pv_ntfy_topic")), "endpoint": f"{ntfy_base}/{rt.get('pv_ntfy_topic') or 'via54-omnihub-pv'}"},
+            "ntfy_sales": {"ok": bool(rt.get("sales_ntfy_topic")), "endpoint": f"{ntfy_base}/{rt.get('sales_ntfy_topic') or 'via54-helm'}"},
+            "ntfy_pv": {"ok": bool(rt.get("pv_ntfy_topic")), "endpoint": f"{ntfy_base}/{rt.get('pv_ntfy_topic') or 'via54-helm-pv'}"},
             "feishu_sales": {"ok": bool(rt.get("sales_feishu_configured")), "masked": rt.get("sales_feishu_masked") or "未配置"},
             "feishu_pv": {"ok": bool(rt.get("pv_feishu_configured")), "masked": rt.get("pv_feishu_masked") or "未配置"},
             "pv_email": {"ok": bool(rt.get("pv_email")), "target": rt.get("pv_email") or "未配置"},
@@ -730,8 +730,8 @@ def make_handler(app: LeadsApp):
                 return self._send_json(200, app.get_routing_public())
             if path == "/api/v1/notify/status":
                 return self._send_json(200, app.get_notify_status())
-            if path in ("/omni-ui.css", "/omni-charts.js", "/via54-omnihub.svg", "/favicon.ico"):
-                asset = SHARED_DIR / ("via54-omnihub.svg" if path in ("/via54-omnihub.svg", "/favicon.ico") else path.lstrip("/"))
+            if path in ("/omni-ui.css", "/omni-charts.js", "/via54-helm.svg", "/favicon.ico"):
+                asset = SHARED_DIR / ("via54-helm.svg" if path in ("/via54-helm.svg", "/favicon.ico") else path.lstrip("/"))
                 if asset.exists():
                     raw = asset.read_bytes()
                     ct = "text/css; charset=utf-8" if path.endswith(".css") else ("image/svg+xml; charset=utf-8" if asset.suffix == ".svg" else "application/javascript; charset=utf-8")

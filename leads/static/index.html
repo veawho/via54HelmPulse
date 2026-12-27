@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>线索与转化 CRM · Leads</title>
-  <link rel="icon" type="image/svg+xml" href="./via54-omnihub.svg" />
+  <link rel="icon" type="image/svg+xml" href="./via54-helm.svg" />
   <link rel="stylesheet" href="./omni-ui.css" />
 </head>
 <body>
@@ -144,8 +144,8 @@
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <div class="form-row"><label>PV 独立 ntfy 频道</label><input id="rt-pv-topic" type="text" placeholder="via54-omnihub-pv" /></div>
-      <div class="form-row"><label>商业线索 ntfy 频道</label><input id="rt-sales-topic" type="text" placeholder="via54-omnihub" /></div>
+      <div class="form-row"><label>PV 独立 ntfy 频道</label><input id="rt-pv-topic" type="text" placeholder="via54-helm-pv" /></div>
+      <div class="form-row"><label>商业线索 ntfy 频道</label><input id="rt-sales-topic" type="text" placeholder="via54-helm" /></div>
     </div>
     <div class="form-row"><label>PV 专属飞书群 Bot Webhook（HTTPS，与销售群物理分离）</label><input id="rt-pv-feishu" type="text" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." /></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -573,8 +573,8 @@
   const loadPvRouting = async () => {
     try {
       const cfg = await fetch('./api/v1/routing/config').then(r => r.json());
-      document.getElementById('rt-pv-topic').value = cfg.pv_ntfy_topic || 'via54-omnihub-pv';
-      document.getElementById('rt-sales-topic').value = cfg.sales_ntfy_topic || 'via54-omnihub';
+      document.getElementById('rt-pv-topic').value = cfg.pv_ntfy_topic || 'via54-helm-pv';
+      document.getElementById('rt-sales-topic').value = cfg.sales_ntfy_topic || 'via54-helm';
       document.getElementById('rt-pv-feishu').value = cfg.pv_feishu_masked || '';
       document.getElementById('rt-sales-feishu').value = cfg.sales_feishu_masked || '';
       document.getElementById('rt-pv-email').value = cfg.pv_email_to || 'pv-safety@company.com';

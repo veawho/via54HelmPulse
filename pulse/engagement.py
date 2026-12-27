@@ -275,7 +275,7 @@ def pull_official_platform_stats(
         if not ext:
             raise ValueError("Live Reddit pull requires external_id (submission ID)")
         url = f"https://www.reddit.com/comments/{ext}.json?limit=20"
-        req = urllib.request.Request(url, headers={"User-Agent": "via54OmniHub/0.3 (official read-only stats)"})
+        req = urllib.request.Request(url, headers={"User-Agent": "via54Helm/3.0 (official read-only stats)"})
         with urllib.request.urlopen(req, timeout=8) as r:
             arr = json.loads(r.read().decode("utf-8"))
         post = arr[0]["data"]["children"][0]["data"]

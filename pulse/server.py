@@ -2043,8 +2043,8 @@ def make_handler(app: PulseApp):
             if path == "/api/v1/analytics":
                 days = int((qs.get("days") or ["7"])[0])
                 return self._send_json(200, app.analytics_report(days, qs_brand))
-            if path in ("/omni-ui.css", "/omni-charts.js", "/via54-omnihub.svg", "/favicon.ico"):
-                asset = SHARED_DIR / ("via54-omnihub.svg" if path in ("/via54-omnihub.svg", "/favicon.ico") else path.lstrip("/"))
+            if path in ("/omni-ui.css", "/omni-charts.js", "/via54-helm.svg", "/favicon.svg", "/favicon.ico"):
+                asset = SHARED_DIR / ("via54-helm.svg" if path in ("/via54-helm.svg", "/favicon.svg", "/favicon.ico") else path.lstrip("/"))
                 if asset.exists():
                     raw = asset.read_bytes()
                     ct = "text/css; charset=utf-8" if path.endswith(".css") else ("image/svg+xml; charset=utf-8" if asset.suffix == ".svg" else "application/javascript; charset=utf-8")

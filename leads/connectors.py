@@ -69,7 +69,7 @@ def sync_leads_to_via54os_biz_db(leads: List[Dict[str, Any]], biz_db_path: Path)
     try:
         for l in leads:
             ext_id = str(l["lead_id"])
-            notes = f"[via54OmniHub] content_id={l.get('content_id','')} pub={l.get('publication_id','')} intent={l.get('intent_tier','')}({l.get('intent_score',0)}) | {l.get('message','')}"
+            notes = f"[via54Helm] content_id={l.get('content_id','')} pub={l.get('publication_id','')} intent={l.get('intent_tier','')}({l.get('intent_score',0)}) | {l.get('message','')}"
             conn.execute(
                 """
                 INSERT INTO leads (external_id, name, company, contact, source, stage, estimated_value_cny, notes, updated_at, synced_at)
@@ -88,7 +88,7 @@ def sync_leads_to_via54os_biz_db(leads: List[Dict[str, Any]], biz_db_path: Path)
                     l.get("contact_name", "Unknown"),
                     l.get("company", ""),
                     "",
-                    l.get("source_platform", "omnihub"),
+                    l.get("source_platform", "helm"),
                     l.get("stage", "qualified"),
                     float(l.get("deal_amount_rmb") or 0.0),
                     notes,
@@ -102,18 +102,18 @@ def sync_leads_to_via54os_biz_db(leads: List[Dict[str, Any]], biz_db_path: Path)
                 biz_lead_id = row[0] if row else None
                 exists = conn.execute(
                     "SELECT 1 FROM revenue_records WHERE lead_id=? AND project=?",
-                    (biz_lead_id, f"omnihub:{ext_id}"),
+                    (biz_lead_id, f"helm:{ext_id}"),
                 ).fetchone()
                 if not exists:
                     conn.execute(
                         """
                         INSERT INTO revenue_records (lead_id, client, project, amount_cny, currency, kind, status, recorded_at, notes)
-                        VALUES (?, ?, ?, ?, 'CNY', 'omnihub_attributed', 'paid', ?, ?)
+                        VALUES (?, ?, ?, ?, 'CNY', 'helm_attributed', 'paid', ?, ?)
                         """,
                         (
                             biz_lead_id,
                             l.get("company") or l.get("contact_name") or "Client",
-                            f"omnihub:{ext_id}",
+                            f"helm:{ext_id}",
                             float(l["deal_amount_rmb"]),
                             now,
                             f"Attributed to content_id={l.get('content_id','')}",
@@ -128,7 +128,7 @@ def sync_leads_to_via54os_biz_db(leads: List[Dict[str, Any]], biz_db_path: Path)
 
 def build_twenty_crm_graphql(lead: Dict[str, Any]) -> Dict[str, Any]:
     return {
-        "operationName": "CreateOpportunityFromOmniHub",
+        "operationName": "CreateOpportunityFromHelm",
         "query": "mutation CreateOpportunity($input: OpportunityCreateInput!) { createOpportunity(data: $input) { id name } }",
         "variables": {
             "input": {
@@ -265,7 +265,7 @@ def build_pv_email_payload(lead: Dict[str, Any], recipient_email: str, deadline_
             f"24h 上报截止: {dl}\n"
             f"原始反馈: {lead.get('message', '')}\n"
             f"----------------------------------------\n"
-            f"说明: 本预警由 via54OmniHub 物理分流专线自动派发，未抄送商业销售群。请按 GVP 规范跟进核实。"
+            f"说明: 本预警由 via54Helm 物理分流专线自动派发，未抄送商业销售群。请按 GVP 规范跟进核实。"
         ),
     }
 
@@ -279,7 +279,7 @@ def post_https_webhook(url_str: str, payload: Dict[str, Any], timeout: float = 5
         req = urllib.request.Request(
             url_str,
             data=raw,
-            headers={"Content-Type": "application/json", "User-Agent": "via54OmniHub-PV-Router/1.1"},
+            headers={"Content-Type": "application/json", "User-Agent": "via54Helm-PV-Router/1.1"},
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
