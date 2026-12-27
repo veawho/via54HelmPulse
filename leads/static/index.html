@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>线索与转化 CRM · Leads</title>
+  <link rel="icon" type="image/svg+xml" href="./via54-omnihub.svg" />
+  <link rel="stylesheet" href="./omni-ui.css" />
+</head>
+<body>
+<div class="mod-page">
+  <div class="page-bar">
+    <h2>线索与转化 Leads CRM</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn sm" id="btn-pv-routing" style="border-color:rgba(220,38,38,.45);color:#b91c1c;">PV 24h 专线路由</button>
+      <button class="btn sm" id="btn-export-leads">导出 CSV</button>
+      <button class="btn sm" id="btn-sync-biz">同步至 biz.db</button>
+      <button class="btn sm" id="btn-embed-drawer">表单接入代码</button>
+      <button class="btn primary sm" id="btn-new-lead">+ 录入线索</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="leads-kpis"></div>
+
+  <!-- v1.2 通知通道健康状态条（对标 via54.net Console v3.4） -->
+  <div class="card" style="padding:12px 16px;" id="leads-notify-strip-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" id="leads-notify-pills">
+        <span class="card-sub">正在检测通知通道…</span>
+      </div>
+      <button class="btn sm" id="btn-leads-health-cfg">配置通知与 PV 物理分流</button>
+    </div>
+  </div>
+
+  <div class="card" id="leads-chart-card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">线索多维结构可视化</h3>
+        <div class="card-sub">随当前品牌空间与筛选条件实时聚合 · 切换不同分析维度查看构成占比</div>
+      </div>
+      <div class="mini-tabs" id="lead-chart-dim-tabs">
+        <button class="mini-tab is-active" data-dim="intent">意向等级</button>
+        <button class="mini-tab" data-dim="compliance">合规风控</button>
+        <button class="mini-tab" data-dim="channel">来源渠道</button>
+        <button class="mini-tab" data-dim="stage">跟进阶段</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:168px minmax(0,1fr);gap:16px;align-items:center;">
+      <div id="leads-donut"></div>
+      <div id="leads-dim-bars" class="bar-list"></div>
+    </div>
+  </div>
+
+  <div id="new-lead-card" class="card hidden">
+    <div class="card-head">
+      <h3 class="card-title">录入新客户线索（自动意图打分）</h3>
+      <button class="btn sm" id="btn-close-new">收起</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:10px;margin-bottom:10px;">
+      <div><label style="font-size:11.5px;font-weight:700;color:var(--text-2);display:block;margin-bottom:4px;">客户称呼</label><input id="cname" type="text" placeholder="林总监" /></div>
+      <div><label style="font-size:11.5px;font-weight:700;color:var(--text-2);display:block;margin-bottom:4px;">公司 / 品牌</label><input id="comp" type="text" placeholder="华东医疗科技" /></div>
+      <div><label style="font-size:11.5px;font-weight:700;color:var(--text-2);display:block;margin-bottom:4px;">来源渠道</label>
+        <select id="plat">
+          <option value="xiaohongshu">小红书</option>
+          <option value="independent_site">独立站</option>
+          <option value="wechat_oa">微信公众号</option>
+          <option value="youtube">YouTube</option>
+          <option value="douyin">抖音</option>
+          <option value="zhihu">知乎</option>
+        </select>
+      </div>
+      <div><label style="font-size:11.5px;font-weight:700;color:var(--text-2);display:block;margin-bottom:4px;">归因文章</label><select id="lead-cid"></select></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <input id="msg" type="text" placeholder="客户咨询原话（如：私有化部署、报价、预约 Demo）" style="flex:1;" />
+      <button class="btn primary" id="btn-add">保存并打分</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="mini-tabs" id="lead-tabs">
+          <button class="mini-tab is-active" data-flt="all">全部</button>
+          <button class="mini-tab" data-flt="hot">高意向 HOT</button>
+          <button class="mini-tab" data-flt="warm">中意向 WARM</button>
+          <button class="mini-tab" data-flt="cold">待培育</button>
+          <button class="mini-tab" data-flt="open">跟进中</button>
+          <button class="mini-tab" data-flt="won">已成交</button>
+        </div>
+        <div class="seg" id="lead-ch-tabs">
+          <button data-ch="all" class="is-active">全渠道</button>
+          <button data-ch="ecom">电商</button>
+          <button data-ch="social">社媒/官网</button>
+          <button data-ch="pv">PV 安全</button>
+          <button data-ch="csrc">证券合规</button>
+          <button data-ch="normal">常规商业</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <select id="lead-plat-flt" style="width:auto;min-width:105px;padding:4px 8px;font-size:12px;"><option value="all">全部来源平台</option></select>
+        <select id="lead-sort" style="width:auto;padding:4px 8px;font-size:12px;">
+          <option value="recent">最新录入</option>
+          <option value="amount_desc">成交额降序</option>
+          <option value="score_desc">意向分降序</option>
+        </select>
+        <input type="search" id="lead-search" placeholder="搜索客户、来源或原话…" style="width:190px;" />
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>客户信息</th><th>来源渠道</th><th>咨询原话</th><th>意向评级</th><th>跟进阶段 (5 级)</th><th>成交额</th><th>操作 / 备注</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- v1.2 线索跟进备注弹窗 -->
+<div class="drawer-mask" id="note-mask">
+  <div class="drawer" style="width:min(460px,94vw);" id="note-drawer-body"></div>
+</div>
+
+<!-- PV 24h 药物警戒专线物理分流抽屉 -->
+<div class="drawer-mask" id="pv-mask">
+  <div class="drawer" style="width:min(620px,96vw);">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">PV 24h 药物警戒专线与物理分流</h3>
+        <div class="card-sub">不良反应安全事件与商业销售群物理隔离，强制 24 小时 GVP 上报追踪</div>
+      </div>
+      <button class="btn sm" id="btn-close-pv">关闭</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div style="border:1px solid rgba(220,38,38,.35);background:rgba(220,38,38,.05);border-radius:10px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:12.5px;color:#b91c1c;margin-bottom:4px;">🚨 药物警戒专线 (is_pv_alert = true)</div>
+        <div class="card-sub" style="margin:0;">仅派发至独立 <code>PV ntfy 频道</code> / <code>PV 飞书群</code> / <code>PV 邮箱</code>，严禁抄送销售群与商业成单。</div>
+      </div>
+      <div style="border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px 12px;">
+        <div style="font-weight:700;font-size:12.5px;color:var(--accent);margin-bottom:4px;">🔥 商业高意向通道 (HOT 线索)</div>
+        <div class="card-sub" style="margin:0;">独立派发至 <code>商业 ntfy 频道</code> / <code>销售飞书群</code> 与 <code>biz.db</code>，与安全事件完全解耦。</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="form-row"><label>PV 独立 ntfy 频道</label><input id="rt-pv-topic" type="text" placeholder="via54-omnihub-pv" /></div>
+      <div class="form-row"><label>商业线索 ntfy 频道</label><input id="rt-sales-topic" type="text" placeholder="via54-omnihub" /></div>
+    </div>
+    <div class="form-row"><label>PV 专属飞书群 Bot Webhook（HTTPS，与销售群物理分离）</label><input id="rt-pv-feishu" type="text" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." /></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="form-row"><label>PV 药物警戒收件邮箱</label><input id="rt-pv-email" type="text" placeholder="pv-safety@company.com" /></div>
+      <div class="form-row"><label>PV 邮件中继 Webhook（可选 HTTPS）</label><input id="rt-pv-email-wh" type="text" placeholder="https://..." /></div>
+    </div>
+    <div class="form-row"><label>商业销售飞书群 Webhook（可选，绝不接收 PV 警报）</label><input id="rt-sales-feishu" type="text" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." /></div>
+
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+        <input id="rt-auto-push" type="checkbox" checked /> 启用 24h 自动推送
+      </label>
+      <span class="badge ok" id="rt-iso-badge">物理分流已就绪</span>
+      <div style="margin-left:auto;display:flex;gap:6px;">
+        <button class="btn sm" id="btn-pv-test" style="border-color:rgba(220,38,38,.45);color:#b91c1c;">发送 PV 24h 测试预警</button>
+        <button class="btn primary sm" id="btn-pv-save">保存分流配置</button>
+      </div>
+    </div>
+    <div id="pv-test-out" class="hidden" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface-2);margin-bottom:14px;font-size:12px;"></div>
+
+    <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">最近 PV 24h 专线派发审计记录（GVP Trace）</div>
+    <div class="table-wrap" style="max-height:210px;overflow:auto;">
+      <table>
+        <thead><tr><th>时间</th><th>通道</th><th>目标</th><th>状态</th><th>说明</th></tr></thead>
+        <tbody id="pv-logs-tb"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 表单接入抽屉 -->
+<div class="drawer-mask" id="embed-mask">
+  <div class="drawer">
+    <div class="card-head">
+      <h3 class="card-title">独立站留资表单 &amp; CRM 同步</h3>
+      <button class="btn sm" id="btn-close-embed">关闭</button>
+    </div>
+    <div class="form-row">
+      <label>网站一键嵌入代码（自动捕获 UTM 与归因 ID）</label>
+      <code id="lead-embed-code" style="display:block;padding:10px 12px;">加载中…</code>
+    </div>
+    <button class="btn primary sm" id="btn-copy-lead-code">复制表单代码</button>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);">
+      <div style="font-weight:700;font-size:13px;margin-bottom:6px;">支持对接的下游系统</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="badge info">via54OS biz.db</span>
+        <span class="badge info">Twenty CRM GraphQL</span>
+        <span class="badge ok">Feishu 飞书高意向卡片</span>
+        <span class="badge purple">Stripe Checkout Webhook</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { esc, fmtNum, downloadCSV, initThemeSync, initEmbeddedMode, getInitialBrandId, brandQuery, renderDonut, renderBarList, showToast } from './omni-charts.js';
+  let activeBrandId = getInitialBrandId();
+  initThemeSync((msg) => {
+    if (msg.brand_id && msg.brand_id !== activeBrandId) {
+      activeBrandId = msg.brand_id;
+      initMeta();
+      load();
+    }
+  });
+
+  const ECOM_PLAT_SET = new Set(['shopify','woocommerce','shopline','shoplazza','magento','youzan','custom_dtc','taobao_tmall','jd','pinduoduo','douyin_shop','xhs_shop','wechat_shop','amazon','tiktok_shop','shopee','lazada','meituan_health','eleme_health']);
+  const PLAT_CN = {
+    xiaohongshu:'小红书', independent_site:'独立站', wechat_oa:'微信公众号', douyin:'抖音',
+    wechat_channels:'视频号', kuaishou:'快手', bilibili:'B站', zhihu:'知乎', juejin:'掘金',
+    youtube:'YouTube', tiktok:'TikTok', x:'X', reddit:'Reddit', facebook:'Facebook', stripe_checkout:'Stripe',
+    shopify:'Shopify', woocommerce:'WooCommerce', shopline:'SHOPLINE', taobao_tmall:'淘宝/天猫',
+    jd:'京东', pinduoduo:'拼多多', douyin_shop:'抖音小店', xhs_shop:'小红书店铺', wechat_shop:'微信小店',
+    amazon:'Amazon', tiktok_shop:'TikTok Shop', shopee:'Shopee', meituan_health:'美团买药', eleme_health:'饿了么买药',
+  };
+
+  let allLeads = [];
+  let curFilter = 'all';
+  let curChannel = 'all';
+  let curPlat = 'all';
+  let curSort = 'recent';
+  let curSearch = '';
+  let curChartDim = 'intent';
+
+  function renderLeadsChart(list) {
+    const src = list || [];
+    const palette = ['#0866FF', '#059669', '#D97706', '#7C3AED', '#DC2626', '#0284C7', '#64748B'];
+    let title = '按意向等级';
+    let barColor = '';
+    let items = [];
+    if (curChartDim === 'intent') {
+      const m = { HOT: 0, WARM: 0, COLD: 0 };
+      src.forEach(l => { const t = (l.intent_tier || 'COLD').toUpperCase(); m[t] = (m[t] || 0) + 1; });
+      items = [
+        { label: '高意向 HOT', value: m.HOT, color: '#DC2626' },
+        { label: '中意向 WARM', value: m.WARM, color: '#D97706' },
+        { label: '待培育 COLD', value: m.COLD, color: '#64748B' },
+      ];
+    } else if (curChartDim === 'compliance') {
+      title = '按合规风控';
+      barColor = 'purple';
+      let pv = 0, csrc = 0, norm = 0;
+      src.forEach(l => { if (l.is_pv_alert) pv++; else if (l.is_fin_compliance_alert) csrc++; else norm++; });
+      items = [
+        { label: '药物警戒 PV', value: pv, color: '#DC2626' },
+        { label: '证券合规 CSRC', value: csrc, color: '#7C3AED' },
+        { label: '常规商业线索', value: norm, color: '#059669' },
+      ];
+    } else if (curChartDim === 'stage') {
+      title = '按跟进阶段';
+      barColor = 'amber';
+      let won = 0, pvr = 0, open = 0;
+      src.forEach(l => { if (l.stage === 'won') won++; else if (l.stage === 'pv_reported') pvr++; else open++; });
+      items = [
+        { label: '已成单入账', value: won, color: '#059669' },
+        { label: 'PV 已闭环上报', value: pvr, color: '#7C3AED' },
+        { label: '跟进中 / 待联系', value: open, color: '#0866FF' },
+      ];
+    } else {
+      title = '按来源渠道';
+      barColor = 'green';
+      const cm = {};
+      src.forEach(l => { const k = l.source_platform || 'independent_site'; cm[k] = (cm[k] || 0) + 1; });
+      const sortedCh = Object.entries(cm).sort((a, b) => b[1] - a[1]);
+      items = sortedCh.slice(0, 5).map(([k, v], i) => ({ label: PLAT_CN[k] || k, value: v, color: palette[i % palette.length] }));
+      const tailSum = sortedCh.slice(5).reduce((acc, [, v]) => acc + v, 0);
+      if (tailSum > 0) items.push({ label: '其他渠道', value: tailSum, color: '#64748B' });
+    }
+    const donutEl = document.getElementById('leads-donut');
+    const barsEl = document.getElementById('leads-dim-bars');
+    if (donutEl) donutEl.innerHTML = renderDonut(title, items);
+    if (barsEl) {
+      renderBarList(barsEl, items, 'label', 'value', barColor, (row) => {
+        const lbl = String(row.label || '');
+        if (curChartDim === 'intent') {
+          const target = lbl.includes('HOT') ? 'hot' : (lbl.includes('WARM') ? 'warm' : 'cold');
+          document.querySelector(`#lead-tabs button[data-flt="${curFilter === target ? 'all' : target}"]`)?.click();
+          showToast(`已按「${lbl}」交叉筛选线索`);
+        } else if (curChartDim === 'compliance') {
+          const target = lbl.includes('PV') ? 'pv' : (lbl.includes('CSRC') ? 'csrc' : 'normal');
+          document.querySelector(`#lead-ch-tabs button[data-ch="${curChannel === target ? 'all' : target}"]`)?.click();
+          showToast(`已按「${lbl}」交叉筛选线索`);
+        } else if (curChartDim === 'stage') {
+          if (lbl.includes('PV')) {
+            document.querySelector(`#lead-ch-tabs button[data-ch="${curChannel === 'pv' ? 'all' : 'pv'}"]`)?.click();
+          } else {
+            const target = lbl.includes('已成单') ? 'won' : 'open';
+            document.querySelector(`#lead-tabs button[data-flt="${curFilter === target ? 'all' : target}"]`)?.click();
+          }
+          showToast(`已按「${lbl}」交叉筛选线索`);
+        } else if (curChartDim === 'channel' && lbl !== '其他渠道') {
+          const matchCode = Object.entries(PLAT_CN).find(([, v]) => v === lbl)?.[0] || lbl;
+          curPlat = curPlat === matchCode ? 'all' : matchCode;
+          const pSel = document.getElementById('lead-plat-flt');
+          if (pSel) pSel.value = curPlat;
+          renderTable();
+          showToast(curPlat !== 'all' ? `已按来源渠道「${lbl}」筛选` : '已清除来源渠道筛选');
+        }
+      });
+    }
+  }
+
+  document.querySelectorAll('#lead-chart-dim-tabs button').forEach(btn => {
+    btn.onclick = () => {
+      curChartDim = btn.dataset.dim;
+      document.querySelectorAll('#lead-chart-dim-tabs button').forEach(b => b.classList.toggle('is-active', b === btn));
+      renderTable();
+    };
+  });
+
+  initEmbeddedMode((p) => {
+    const flt = p.flt || p.filter;
+    if (flt && ['all', 'hot', 'warm', 'cold', 'open', 'won'].includes(flt)) {
+      curFilter = flt;
+      document.querySelectorAll('#lead-tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.flt === curFilter));
+    }
+    const ch = p.ch || p.channel;
+    if (ch && ['all', 'ecom', 'social', 'pv', 'csrc', 'normal'].includes(ch)) {
+      curChannel = ch;
+      document.querySelectorAll('#lead-ch-tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.ch === curChannel));
+    }
+    if (p.q) {
+      curSearch = p.q;
+      const inp = document.getElementById('lead-search');
+      if (inp) inp.value = p.q;
+    }
+    if (allLeads.length) renderTable();
+  });
+
+  document.querySelectorAll('#lead-ch-tabs button').forEach(b => {
+    b.onclick = () => {
+      curChannel = b.dataset.ch;
+      document.querySelectorAll('#lead-ch-tabs button').forEach(x => x.classList.toggle('is-active', x === b));
+      renderTable();
+    };
+  });
+  document.getElementById('lead-plat-flt').onchange = (e) => { curPlat = e.target.value; renderTable(); };
+  document.getElementById('lead-sort').onchange = (e) => { curSort = e.target.value; renderTable(); };
+
+  const initMeta = async () => {
+    const fUrl = new URL('./lead-form.js', window.location.href).href;
+    const eUrl = new URL('./api/v1/leads', window.location.href).href;
+    document.getElementById('lead-embed-code').textContent = `<script src="${fUrl}" data-endpoint="${eUrl}"><\/script>`;
+    const sel = document.getElementById('lead-cid');
+    try {
+      const d = await fetch('../../api/v1/attribution' + brandQuery(activeBrandId)).then(r => r.json());
+      const items = d.contents || [];
+      sel.innerHTML = items.length
+        ? items.map(c => `<option value="${esc(c.content_id)}">${esc((c.title || c.content_id).slice(0, 30))}</option>`).join('')
+        : '<option value="">未关联文章</option>';
+    } catch { sel.innerHTML = '<option value="">未关联文章</option>'; }
+  };
+
+  const renderTable = () => {
+    const pSel = document.getElementById('lead-plat-flt');
+    if (pSel) {
+      const plats = [...new Set(allLeads.map(l => l.source_platform).filter(Boolean))];
+      pSel.innerHTML = '<option value="all">全部来源平台</option>' + plats.map(p => `<option value="${esc(p)}">${esc(PLAT_CN[p] || p)}</option>`).join('');
+      pSel.value = plats.includes(curPlat) ? curPlat : 'all';
+    }
+    const q = curSearch.trim().toLowerCase();
+    const list = allLeads.filter(l => {
+      const tier = (l.intent_tier || 'COLD').toUpperCase();
+      if (curFilter === 'hot' && tier !== 'HOT') return false;
+      if (curFilter === 'warm' && tier !== 'WARM') return false;
+      if (curFilter === 'cold' && tier !== 'COLD') return false;
+      if (curFilter === 'open' && (l.stage === 'won' || l.stage === 'pv_reported')) return false;
+      if (curFilter === 'won' && l.stage !== 'won') return false;
+      if (curChannel === 'ecom' && !ECOM_PLAT_SET.has(String(l.source_platform || '').toLowerCase())) return false;
+      if (curChannel === 'social' && ECOM_PLAT_SET.has(String(l.source_platform || '').toLowerCase())) return false;
+      if (curChannel === 'pv' && !l.is_pv_alert) return false;
+      if (curChannel === 'csrc' && !l.is_fin_compliance_alert) return false;
+      if (curChannel === 'normal' && (l.is_pv_alert || l.is_fin_compliance_alert)) return false;
+      if (curPlat !== 'all' && l.source_platform !== curPlat) return false;
+      if (q) {
+        const pName = PLAT_CN[l.source_platform] || l.source_platform || '';
+        if (!`${l.contact_name} ${l.company} ${l.message} ${l.source_platform} ${pName}`.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    }).slice().sort((a, b) => {
+      if (curSort === 'amount_desc') return Number(b.deal_amount_rmb || 0) - Number(a.deal_amount_rmb || 0);
+      if (curSort === 'score_desc') return Number(b.intent_score || 0) - Number(a.intent_score || 0);
+      return 0;
+    });
+
+    renderLeadsChart(list);
+
+    const tb = document.getElementById('tb');
+    tb.innerHTML = '';
+    for (const l of list) {
+      const isPv = Boolean(l.is_pv_alert);
+      const isFin = Boolean(l.is_fin_compliance_alert) && !isPv;
+      const intentBadge = isPv
+        ? '<span class="badge err" style="background:rgba(220,38,38,.16);color:#b91c1c;border:1px solid rgba(220,38,38,.35);">PV 不良反应预警</span>'
+        : (isFin
+          ? '<span class="badge warn" style="background:rgba(217,119,6,.16);color:#b45309;border:1px solid rgba(217,119,6,.4);">CSRC 证券合规预警</span>'
+          : (l.stage === 'won'
+            ? '<span class="badge ok">已付费成交</span>'
+            : (l.intent_tier === 'HOT'
+              ? `<span class="badge err">高意向 ${l.intent_score}</span>`
+              : (l.intent_tier === 'WARM' ? `<span class="badge warn">中意向 ${l.intent_score}</span>` : `<span class="badge neutral">待培育 ${l.intent_score}</span>`))));
+      const isPvReported = isPv && l.stage === 'pv_reported';
+      const STAGE_OPTS = [
+        ['new', '新线索 New'],
+        ['contacted', '已联系 Contacted'],
+        ['qualified', '高意向 Qualified'],
+        ['won', '已成单 Won'],
+        ['archived', '已归档 Archived'],
+      ];
+      const stageCell = isPv
+        ? (isPvReported ? '<span class="badge ok">已上报 PV</span>' : '<span class="badge warn">24h GVP 待上报</span>')
+        : `<select class="lead-status-sel" data-stage-sel="${esc(l.lead_id)}">${STAGE_OPTS.map(([v, lbl]) => `<option value="${v}" ${(l.stage || 'new') === v ? 'selected' : ''}>${lbl}</option>`).join('')}</select>`;
+      const noteBtn = `<button class="btn sm" data-note-id="${esc(l.lead_id)}" title="${esc(l.notes || '添加内部跟进记录')}">${l.notes ? '📝 备注' : '备注'}</button>`;
+      const actionCell = isPv
+        ? (isPvReported
+          ? `<div style="display:flex;gap:5px;align-items:center;"><span class="badge ok">GVP 已闭环</span>${noteBtn}</div>`
+          : `<div style="display:flex;gap:5px;align-items:center;"><button class="btn sm" data-pv-ack="${esc(l.lead_id)}" style="border-color:rgba(220,38,38,.45);color:#b91c1c;" title="药物警戒不良事件仅限医学事务/PV团队跟进，禁止商业销售转化">转交医学 / PV</button>${noteBtn}</div>`)
+        : (l.stage !== 'won'
+          ? `<div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap;">
+               <input data-amt="${esc(l.lead_id)}" type="number" value="16800" style="width:76px;padding:4px 6px;font-size:12px;" />
+               <button class="btn ok sm" data-won="${esc(l.lead_id)}">成单</button>
+               ${noteBtn}
+             </div>`
+          : `<div style="display:flex;gap:5px;align-items:center;"><span class="card-sub">已入账</span>${noteBtn}</div>`);
+      const tr = document.createElement('tr');
+      if (isPv) tr.style.boxShadow = 'inset 3px 0 0 #dc2626';
+      tr.innerHTML = `
+        <td><strong>${esc(l.contact_name)}</strong><div class="card-sub">${esc(l.company || (isPv ? '患者/安全上报' : '个人客户'))}</div></td>
+        <td><span class="badge neutral">${esc(PLAT_CN[l.source_platform] || l.source_platform)}</span></td>
+        <td style="max-width:250px;color:var(--text-2);">${esc(l.message || '-')}${l.notes ? `<div class="card-sub" style="color:var(--accent);margin-top:2px;">📝 ${esc(l.notes.slice(0, 48))}</div>` : ''}</td>
+        <td>${intentBadge}</td>
+        <td>${stageCell}</td>
+        <td><strong class="mono" style="color:${l.deal_amount_rmb > 0 ? 'var(--green)' : 'var(--text-3)'};">¥${fmtNum(l.deal_amount_rmb || 0)}</strong></td>
+        <td>${actionCell}</td>
+      `;
+      const stSel = tr.querySelector('select[data-stage-sel]');
+      if (stSel) {
+        stSel.onchange = async () => {
+          const resp = await fetch(`./api/v1/leads/${encodeURIComponent(l.lead_id)}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stage: stSel.value }),
+          });
+          const d = await resp.json().catch(() => ({}));
+          if (!resp.ok || d.error) { showToast(d.error || '更新状态失败'); load(); return; }
+          showToast(`已更新阶段 → ${stSel.value}`);
+          load();
+        };
+      }
+      const nBtn = tr.querySelector('button[data-note-id]');
+      if (nBtn) {
+        nBtn.onclick = () => openNoteDrawer(l);
+      }
+      const b = tr.querySelector('button[data-won]');
+      if (b) {
+        b.onclick = async () => {
+          const val = Number(tr.querySelector(`input[data-amt="${l.lead_id}"]`).value || 0);
+          if (!val || val <= 0) return;
+          const resp = await fetch(`./api/v1/leads/${l.lead_id}/convert`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount_rmb: val }) });
+          const d = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+          if (!resp.ok || d.error) { showToast(d.error || '无权录入成交额'); return; }
+          showToast(`已入账 ¥${fmtNum(val)}`);
+          load();
+        };
+      }
+      const pvBtn = tr.querySelector('button[data-pv-ack]');
+      if (pvBtn) {
+        pvBtn.onclick = async () => {
+          const resp = await fetch(`./api/v1/leads/${l.lead_id}/pv-ack`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviewer: '医学事务 / PV 专员' }) });
+          const d = await resp.json().catch(() => ({}));
+          if (!resp.ok || d.error) { showToast(d.error || 'PV 上报标记失败'); return; }
+          showToast(`已归档 GVP 上报编号 ${d.gvp_case_ref}`);
+          load();
+        };
+      }
+      tb.appendChild(tr);
+    }
+    if (!list.length) {
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:26px;color:var(--text-3);">暂无匹配线索</td></tr>';
+    }
+  };
+
+  function openNoteDrawer(lead) {
+    const mask = document.getElementById('note-mask');
+    const body = document.getElementById('note-drawer-body');
+    if (!mask || !body) return;
+    body.innerHTML = `
+      <div class="card-head">
+        <div><h3 class="card-title">跟进备注 · ${esc(lead.contact_name)}</h3><div class="card-sub mono">${esc(lead.lead_id)} · ${esc(lead.company || '-')}</div></div>
+        <button class="btn sm" id="btn-close-note">关闭</button>
+      </div>
+      <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:12px;color:var(--text-2);">${esc(lead.message || '(无原话)')}</div>
+      <div class="form-row"><label>内部跟进记录</label><textarea id="note-ta" rows="5" placeholder="记录沟通进展、报价区间、下次跟进时间或 GVP 核查记录…">${esc(lead.notes || '')}</textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="btn-cancel-note">取消</button>
+        <button class="btn primary" id="btn-save-note">保存备注</button>
+      </div>`;
+    mask.classList.add('is-open');
+    const close = () => mask.classList.remove('is-open');
+    body.querySelector('#btn-close-note').onclick = close;
+    body.querySelector('#btn-cancel-note').onclick = close;
+    body.querySelector('#btn-save-note').onclick = async () => {
+      const notes = body.querySelector('#note-ta').value;
+      const resp = await fetch(`./api/v1/leads/${encodeURIComponent(lead.lead_id)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes }),
+      });
+      const d = await resp.json().catch(() => ({}));
+      if (!resp.ok || d.error) { showToast(d.error || '备注保存失败'); return; }
+      close();
+      showToast('跟进备注已保存');
+      load();
+    };
+  }
+  document.getElementById('note-mask')?.addEventListener('click', (e) => { if (e.target.id === 'note-mask') e.target.classList.remove('is-open'); });
+  document.getElementById('btn-leads-health-cfg')?.addEventListener('click', () => document.getElementById('btn-pv-routing')?.click());
+
+  async function loadNotifyStatus() {
+    const box = document.getElementById('leads-notify-pills');
+    if (!box) return;
+    try {
+      const st = await fetch('./api/v1/notify/status').then(r => r.json());
+      box.innerHTML = [
+        [st.ntfy_sales?.ok, '商业 ntfy 推送', st.ntfy_sales?.endpoint || ''],
+        [st.ntfy_pv?.ok, 'PV 24h 独立频道', st.ntfy_pv?.endpoint || ''],
+        [st.feishu_sales?.ok, '销售飞书群', st.feishu_sales?.ok ? '已绑定' : '未配置'],
+        [st.feishu_pv?.ok, 'PV 专属飞书群', st.feishu_pv?.ok ? '已绑定' : '未配置'],
+        [st.pv_email?.ok, 'PV 药物警戒邮箱', st.pv_email?.target || '未配置'],
+      ].map(([ok, lbl, desc]) => `<div class="lead-ch-pill ${ok ? 'is-ok' : 'is-off'}"><span>${ok ? '✓' : '○'}</span><strong>${esc(lbl)}</strong><span style="opacity:.78;font-size:11px;">${esc(desc)}</span></div>`).join('');
+    } catch {}
+  }
+
+  let loadSeq = 0;
+  const load = async () => {
+    const seq = ++loadSeq;
+    const bq = brandQuery(activeBrandId);
+    const [sum, data] = await Promise.all([
+      fetch('./api/v1/summary' + bq).then(r => r.json()),
+      fetch('./api/v1/leads' + bq).then(r => r.json()),
+    ]);
+    if (seq !== loadSeq) return;
+    allLeads = data.leads || [];
+    document.getElementById('leads-kpis').innerHTML = [
+      ['线索总数', fmtNum(sum.leads_total), '表单 + 评论区捕获'],
+      ['高意向 HOT', fmtNum(sum.hot_leads), '优先跟进池'],
+      ['已成交单数', fmtNum(sum.won_deals), '含 Stripe 自动回流'],
+      ['累计归因营收', `¥${fmtNum(sum.revenue_rmb)}`, '实收归因入账'],
+    ].map(([l, v, f]) => `<div class="kpi-card"><div class="kpi-lbl">${l}</div><div class="kpi-val mono">${v}</div><div class="kpi-foot">${f}</div></div>`).join('');
+    renderTable();
+    loadNotifyStatus();
+  };
+
+  document.querySelectorAll('#lead-tabs button').forEach(b => {
+    b.onclick = () => {
+      curFilter = b.dataset.flt;
+      document.querySelectorAll('#lead-tabs button').forEach(x => x.classList.toggle('is-active', x === b));
+      renderTable();
+    };
+  });
+  document.getElementById('lead-search').addEventListener('input', e => { curSearch = e.target.value; renderTable(); });
+  document.getElementById('btn-new-lead').onclick = () => document.getElementById('new-lead-card').classList.toggle('hidden');
+  document.getElementById('btn-close-new').onclick = () => document.getElementById('new-lead-card').classList.add('hidden');
+  document.getElementById('btn-embed-drawer').onclick = () => document.getElementById('embed-mask').classList.add('is-open');
+  document.getElementById('btn-close-embed').onclick = () => document.getElementById('embed-mask').classList.remove('is-open');
+  document.getElementById('embed-mask').onclick = (e) => { if (e.target.id === 'embed-mask') e.target.classList.remove('is-open'); };
+
+  const loadPvRouting = async () => {
+    try {
+      const cfg = await fetch('./api/v1/routing/config').then(r => r.json());
+      document.getElementById('rt-pv-topic').value = cfg.pv_ntfy_topic || 'via54-omnihub-pv';
+      document.getElementById('rt-sales-topic').value = cfg.sales_ntfy_topic || 'via54-omnihub';
+      document.getElementById('rt-pv-feishu').value = cfg.pv_feishu_masked || '';
+      document.getElementById('rt-sales-feishu').value = cfg.sales_feishu_masked || '';
+      document.getElementById('rt-pv-email').value = cfg.pv_email_to || 'pv-safety@company.com';
+      document.getElementById('rt-pv-email-wh').value = cfg.pv_email_webhook_masked || '';
+      document.getElementById('rt-auto-push').checked = Boolean(cfg.auto_push_enabled);
+      const iso = document.getElementById('rt-iso-badge');
+      iso.textContent = cfg.physically_isolated ? '物理分流已激活' : '待分流';
+      iso.className = `badge ${cfg.physically_isolated ? 'ok' : 'warn'}`;
+      const logs = cfg.pv_dispatch_logs || [];
+      document.getElementById('pv-logs-tb').innerHTML = logs.length ? logs.map(g => `
+        <tr>
+          <td class="mono" style="font-size:11px;color:var(--text-3);">${esc((g.ts || '').slice(5, 16).replace('T', ' '))}</td>
+          <td><span class="badge ${g.channel === 'pv_gvp_ack' ? 'ok' : 'err'}">${esc(g.channel)}</span></td>
+          <td class="mono" style="font-size:11px;">${esc(g.target)}</td>
+          <td><span class="badge ${g.status === 'sent' || g.status === 'reported' ? 'ok' : 'neutral'}">${esc(g.status)}</span></td>
+          <td class="card-sub">${esc(g.detail)}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:14px;">暂无 PV 专线派发审计记录</td></tr>';
+    } catch {}
+  };
+  document.getElementById('btn-pv-routing').onclick = () => { document.getElementById('pv-mask').classList.add('is-open'); loadPvRouting(); };
+  document.getElementById('btn-close-pv').onclick = () => document.getElementById('pv-mask').classList.remove('is-open');
+  document.getElementById('pv-mask').onclick = (e) => { if (e.target.id === 'pv-mask') e.target.classList.remove('is-open'); };
+  document.getElementById('btn-pv-save').onclick = async () => {
+    const resp = await fetch('./api/v1/routing/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        auto_push_enabled: document.getElementById('rt-auto-push').checked,
+        pv_ntfy_topic: document.getElementById('rt-pv-topic').value.trim(),
+        sales_ntfy_topic: document.getElementById('rt-sales-topic').value.trim(),
+        pv_feishu_webhook: document.getElementById('rt-pv-feishu').value.trim(),
+        sales_feishu_webhook: document.getElementById('rt-sales-feishu').value.trim(),
+        pv_email_to: document.getElementById('rt-pv-email').value.trim(),
+        pv_email_webhook: document.getElementById('rt-pv-email-wh').value.trim(),
+      }),
+    });
+    const d = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+    if (!resp.ok || d.error) return showToast(d.error || '保存失败');
+    showToast('PV 24h 物理分流配置已保存');
+    loadPvRouting();
+  };
+  document.getElementById('btn-pv-test').onclick = async () => {
+    const resp = await fetch('./api/v1/routing/pv-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+    if (!resp.ok || d.error) return showToast(d.error || '测试失败');
+    const out = document.getElementById('pv-test-out');
+    const deliv = (d.deliveries || []).map(x => `${x.channel}: ${x.ok ? '✅ 已实时派发' : '📋 报文就绪'} (${x.detail})`).join(' · ');
+    out.innerHTML = `<div style="font-weight:700;color:#b91c1c;margin-bottom:4px;">🚨 PV 24h 测试预警完成 · 截止 ${esc(d.deadline_utc8)} · 商业销售群通知=${d.sales_channel_notified ? '是' : '否（物理隔离）'}</div><div class="mono" style="color:var(--text-2);">${esc(deliv)}</div>`;
+    out.classList.remove('hidden');
+    showToast('已向独立 PV 专线派发 24h 测试预警');
+    loadPvRouting();
+  };
+  document.getElementById('btn-copy-lead-code').onclick = () => {
+    navigator.clipboard?.writeText(document.getElementById('lead-embed-code').textContent);
+    showToast('已复制留资表单代码');
+  };
+
+  document.getElementById('btn-add').onclick = async () => {
+    const name = document.getElementById('cname').value.trim();
+    if (!name) return showToast('请填写客户称呼');
+    const r = await fetch('./api/v1/leads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        brand_id: activeBrandId !== 'all' ? activeBrandId : '',
+        contact_name: name, company: document.getElementById('comp').value.trim(),
+        source_platform: document.getElementById('plat').value, content_id: document.getElementById('lead-cid').value,
+        message: document.getElementById('msg').value.trim(),
+      }),
+    }).then(x => x.json());
+    showToast(`已录入（${r.intent_tier} · ${r.intent_score}分）`);
+    document.getElementById('cname').value = ''; document.getElementById('msg').value = '';
+    load();
+  };
+
+  document.getElementById('btn-export-leads').onclick = () => {
+    const rows = allLeads.map(l => [
+      l.lead_id, l.contact_name, l.company || '', PLAT_CN[l.source_platform] || l.source_platform,
+      l.message || '', l.intent_tier, l.intent_score, l.stage === 'won' ? '已成单' : '跟进中', l.deal_amount_rmb || 0, l.updated_at || '',
+    ]);
+    downloadCSV('via54-leads-crm.csv', ['线索ID','客户称呼','公司/品牌','来源渠道','咨询原话','意向等级','意向分','状态','成交额(RMB)','更新时间'], rows);
+    showToast(`已导出 ${rows.length} 条线索 CSV`);
+  };
+
+  document.getElementById('btn-sync-biz').onclick = async () => {
+    const r = await fetch('./api/v1/connectors/bizdb/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(x => x.json());
+    showToast(`已同步 ${r.synced_leads} 条线索与 ${r.synced_revenue_records} 笔成交至 biz.db`);
+  };
+
+  initMeta();
+  load();
+</script>
+</body>
+</html>

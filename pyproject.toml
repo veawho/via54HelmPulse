@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "via54-helm-pulse"
+version = "3.0.0"
+description = "via54HelmPulse: Website Visitor & IP Intelligence, Shortlinks, Social Auto-Collector, 19-Platform E-Com Funnel & Omni-Channel Leads CRM"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []

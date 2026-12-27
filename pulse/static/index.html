@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>访客分析、归因短链与社媒互动 · Pulse</title>
+  <link rel="icon" type="image/svg+xml" href="./via54-omnihub.svg" />
+  <link rel="stylesheet" href="./omni-ui.css" />
+  <style>
+    .comment-item { border:1px solid var(--line); border-radius:10px; padding:11px 13px; margin-bottom:8px; background:var(--surface-2); }
+    .qr-drawer { margin-top:12px; padding:14px; border:1px solid var(--line-2); border-radius:12px; background:var(--surface-2); display:flex; align-items:center; gap:16px; }
+    .map-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .ch-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:8px; }
+    .ch-card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--surface-2); cursor:pointer; transition:.15s; }
+    .ch-card:hover { border-color:var(--accent); transform:translateY(-1px); }
+    .ch-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; }
+    input[type="password"] {
+      width:100%; padding:8px 10px; border-radius:9px; border:1px solid var(--line-2);
+      background:var(--surface); color:var(--text); font-size:12.5px; font-family:inherit;
+    }
+    .tikhub-box {
+      border:1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+      background:color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+      border-radius:12px; padding:14px 16px; margin-bottom:14px;
+    }
+    .key-row { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--surface-2); }
+    .key-row-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+    .key-row-act { display:flex; gap:6px; align-items:center; }
+    .funnel-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin-bottom:16px; }
+    .funnel-step { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--surface-2); position:relative; }
+    @media (max-width: 900px) { .funnel-grid { grid-template-columns:repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+<div class="mod-page">
+  <div class="page-bar">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <h2>访客与社媒采集 Pulse</h2>
+      <div class="seg" id="pulse-tabs">
+        <button data-tab="traffic" class="is-active">流量与地图</button>
+        <button data-tab="engagement">社媒采集与评论</button>
+        <button data-tab="ecom">电商访客与成交</button>
+        <button data-tab="shortlinks">短链与二维码</button>
+        <button data-tab="setup">外挂密钥与 Webhook</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select id="active-cid" style="width:180px;"></select>
+      <button class="btn sm" id="btn-top-cfg"><span id="top-tikhub-dot" style="width:7px;height:7px;border-radius:50%;background:var(--text-3);display:inline-block;"></span>TikHub 外挂</button>
+      <div class="menu-wrap">
+        <button class="btn sm" id="btn-demo-menu">演练工具 ▾</button>
+        <div class="menu-pop" id="demo-pop">
+          <button id="btn-sim-human">写入 1 次小红书真人访问</button>
+          <button id="btn-sim-bot">写入 1 次 Perplexity AI 抓取</button>
+          <button id="btn-sim-eng">回传小红书互动与高意向评论</button>
+          <button id="btn-sim-dy-wh">模拟抖音蓝V实时评论 Webhook 秒推</button>
+          <button id="btn-live-bili">实网免登录采集 B站测试视频</button>
+          <button id="btn-sim-shopify">模拟 Shopify 订单 Webhook 秒推</button>
+          <button id="btn-sim-ecom-seller">模拟淘天/京东/Amazon 卖家后台回传</button>
+          <button id="btn-pull-yt">演练 YouTube 官方 API 拉取</button>
+          <button id="btn-pull-rd">演练 Reddit 官方 API 拉取</button>
+        </div>
+      </div>
+      <button class="btn sm" id="btn-reload">刷新</button>
+    </div>
+  </div>
+
+  <!-- 顶部统一 KPI -->
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-lbl"><span>网站真人访问</span><span class="badge info mono" id="k-ip-sub">0 IP</span></div><div class="kpi-val mono" id="k-h">0</div><div class="kpi-foot">剔除已知爬虫</div></div>
+    <div class="kpi-card"><div class="kpi-lbl"><span>归因短链点击</span><span class="badge neutral mono" id="k-sl-cnt">0 条</span></div><div class="kpi-val mono" id="k-sl">0</div><div class="kpi-foot">/r/短码 302 追踪</div></div>
+    <div class="kpi-card"><div class="kpi-lbl"><span>社媒平台曝光</span><span class="badge ok mono" id="k-pl-sub">赞 0</span></div><div class="kpi-val mono" id="k-pv">0</div><div class="kpi-foot">创作者后台 + 官方 API</div></div>
+    <div class="kpi-card"><div class="kpi-lbl"><span>评论区自动线索</span><span class="badge warn">已入线索库</span></div><div class="kpi-val mono" id="k-cl">0</div><div class="kpi-foot">意图词自动识别</div></div>
+    <div class="kpi-card"><div class="kpi-lbl"><span>AI 爬虫抓取</span><span class="badge purple mono" id="k-dc-sub">机房 0</span></div><div class="kpi-val mono" id="k-ai">0</div><div class="kpi-foot">GPT · Perplexity · 豆包</div></div>
+  </div>
+
+  <!-- TAB 1: 流量与地理地图 -->
+  <section id="tab-traffic">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">访问与 AI 爬虫趋势</h3>
+          <div class="card-sub" id="an-window-sub">近 7 天汇总</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="mini-tabs" id="an-chart-tabs">
+            <button class="mini-tab is-active" data-mode="all">全部趋势</button>
+            <button class="mini-tab" data-mode="human">仅真人</button>
+            <button class="mini-tab" data-mode="ai_bot">仅 AI 爬虫</button>
+            <button class="mini-tab" data-mode="shortlink">短链跳转</button>
+          </div>
+          <div class="seg" id="pulse-style-seg">
+            <button data-st="line" class="is-active">折线</button>
+            <button data-st="bar">柱状</button>
+          </div>
+          <div class="seg" id="pulse-scale-seg">
+            <button data-sc="linear" class="is-active">线性</button>
+            <button data-sc="log">对数</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="pulse-chart"></div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">全球访客地理分布（Natural Earth 110m）</h3>
+            <div class="card-sub">国家热力着色 + 城市坐标气泡 · 支持拖拽平移、滚轮缩放与流量类型筛选</div>
+          </div>
+          <div class="map-toolbar" id="ip-map-toolbar">
+            <div class="seg" id="ip-map-kind">
+              <button type="button" data-mk="all" class="is-active">全部</button>
+              <button type="button" data-mk="res">真人住宅</button>
+              <button type="button" data-mk="dc">AI 机房</button>
+            </div>
+            <div class="seg" id="ip-map-presets">
+              <button type="button" data-region="world" class="is-active">全球</button>
+              <button type="button" data-region="apac">亚太</button>
+              <button type="button" data-region="useu">欧美</button>
+            </div>
+            <button type="button" class="btn sm" data-zoom="in">+</button>
+            <button type="button" class="btn sm" data-zoom="out">−</button>
+            <button type="button" class="btn sm" data-zoom="reset">重置</button>
+          </div>
+        </div>
+        <div class="chart-wrap geo-map-shell" id="ip-world-map"></div>
+        <div class="geo-legend">
+          <div class="geo-leg-group">
+            <span>PV 热力</span>
+            <span class="geo-swatch s0"></span><span>0</span>
+            <span class="geo-swatch s1"></span><span class="geo-swatch s2"></span><span class="geo-swatch s3"></span><span class="geo-swatch s4"></span><span>高</span>
+          </div>
+          <div class="geo-leg-group">
+            <span><i style="background:#059669;"></i>住宅宽带</span>
+            <span><i style="background:#D97706;"></i>云机房 / AI 节点</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">网络性质 &amp; 流量构成</h3></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;" id="pulse-donuts"></div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">来源渠道</h3><span class="card-sub">UTM + 短链</span></div>
+        <div id="src-bars" class="bar-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">AI 爬虫排行</h3><span class="card-sub" id="ai-3split-sub">训练 / 搜索 / 实时代理</span></div>
+        <div id="ai-3split-pills" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+        <div id="ai-bars" class="bar-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">热门访问路径 &amp; 404 雷达</h3><span class="card-sub" id="nf404-badge">Top 10</span></div>
+        <div id="path-bars" class="bar-list"></div>
+        <div id="nf404-box" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);"></div>
+      </div>
+    </div>
+
+    <!-- v1.2 IP 归属深度画像（对标 via54.net Console v3.4） -->
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Top 国家 / 地区</h3><span class="card-sub">按 PV 排序</span></div>
+        <div id="ip-countries-bars" class="bar-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">中国大陆城市 / 区域</h3><span class="card-sub">国内细分</span></div>
+        <div id="ip-cn-bars" class="bar-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Top 运营商 / ISP</h3><span class="card-sub">识别 IDC 机房</span></div>
+        <div id="ip-isp-bars" class="bar-list"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">访客 IP / 网段归属明细 <span class="badge neutral mono" id="ip-tbl-cnt" style="font-size:10.5px;">0</span></h3>
+          <div class="card-sub">区分住宅宽带与云机房代理 · 支持脱敏切换与按 PV/网段检索</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn sm" id="btn-pulse-ip-mask">隐藏末段</button>
+          <input type="search" id="pulse-ip-search" placeholder="搜索网段 / 国家 / ISP…" style="width:185px;" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>IP / 网段</th><th>归属地</th><th>运营商 / ISP</th><th>网络性质</th><th>PV</th><th>高频路径</th><th>最近时间</th></tr></thead>
+          <tbody id="pulse-ip-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">实时访问流水 <span class="badge neutral mono" id="hits-count" style="font-size:10.5px;">0 条</span> <button type="button" class="btn sm hidden" id="btn-hits-clear-x" style="font-size:10.5px;padding:2px 7px;"></button></h3>
+          <div class="card-sub">点击上方来源渠道 / AI 爬虫 / 热门路径条可一键交叉过滤明细</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="mini-tabs" id="hits-kind-tabs">
+            <button class="mini-tab is-active" data-hk="all">全部</button>
+            <button class="mini-tab" data-hk="human">真人</button>
+            <button class="mini-tab" data-hk="ai_bot">AI 爬虫</button>
+          </div>
+          <select id="hits-src-filter" style="width:auto;min-width:110px;padding:4px 8px;font-size:12px;">
+            <option value="all">全部来源</option>
+          </select>
+          <input type="search" id="hits-search" placeholder="搜索路径/国家/爬虫…" style="width:170px;" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>时间</th><th>类型</th><th>来源</th><th>路径</th><th>归属地 / 网络</th></tr></thead>
+          <tbody id="hits-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 归因短链与二维码 -->
+  <section id="tab-shortlinks" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">创建跨平台归因短链（/r/短码 302 自动追踪）</h3>
+          <div class="card-sub">适用于小红书/抖音/B站/YouTube/公众号简介与海报二维码</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+        <select id="sl-plat" style="width:150px;">
+          <option value="xiaohongshu">小红书</option>
+          <option value="bilibili">B站</option>
+          <option value="douyin">抖音</option>
+          <option value="youtube">YouTube</option>
+          <option value="wechat_oa">微信公众号</option>
+          <option value="zhihu">知乎</option>
+          <option value="x">X</option>
+          <option value="reddit">Reddit</option>
+        </select>
+        <input id="sl-url" type="text" style="flex:1;min-width:220px;" value="https://via54.net/guides/geo-2026" placeholder="目标落地页 URL" />
+        <input id="sl-code" type="text" style="width:140px;" placeholder="自定义短码（可选）" />
+        <button class="btn primary" id="btn-create-sl">生成短链与二维码</button>
+      </div>
+      <div id="sl-msg" class="card-sub" style="color:var(--green);margin-bottom:10px;"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+        <select id="sl-flt-plat" style="width:auto;min-width:120px;padding:4px 8px;font-size:12px;"><option value="all">全部渠道</option></select>
+        <select id="sl-sort" style="width:auto;padding:4px 8px;font-size:12px;">
+          <option value="clicks_desc">按点击量降序</option>
+          <option value="recent">按创建时间最新</option>
+        </select>
+        <input type="search" id="sl-search" placeholder="搜索短码、标签或落地页…" style="width:210px;" />
+        <span class="badge neutral mono" id="sl-list-cnt" style="margin-left:auto;">0 条</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>投放渠道</th><th>专属短链</th><th>累计点击</th><th>目标落地页</th><th>操作</th></tr></thead>
+          <tbody id="sl-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="qr-drawer" class="qr-drawer hidden">
+        <img id="qr-img" src="" alt="短链二维码" style="width:132px;height:132px;border-radius:10px;border:1px solid var(--line-2);background:#fff;padding:6px;" />
+        <div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:4px;" id="qr-title">归因短链二维码</div>
+          <div style="margin-bottom:10px;"><code id="qr-url-text"></code></div>
+          <a id="qr-dl" class="btn primary sm" download="via54-qr.svg" style="margin-right:6px;">下载 SVG 二维码</a>
+          <button class="btn sm" id="btn-close-qr">收起</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 社媒自动采集与评论线索（免短链） -->
+  <section id="tab-engagement" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">13 平台全自动采集通道状态（无需读者点短链）</h3>
+          <div class="card-sub">按平台自动分流：零登录服务端直采（B站/掘金） · 官方 API &amp; Webhook · 本机 Chrome 静默伴侣 · TikHub 聚合外挂（点击任意卡片可配置密钥）</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge neutral" id="tikhub-status-pill">TikHub 外挂未配置</span>
+          <button class="btn sm" id="btn-open-cfg">TikHub 外挂与密钥</button>
+          <button class="btn primary sm" id="btn-poll-all">立即采集全部追踪作品</button>
+        </div>
+      </div>
+      <div id="channel-matrix" class="ch-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">自动追踪作品池 <span class="badge neutral mono" id="trk-count" style="font-size:10.5px;">0 条</span></h3>
+          <div class="card-sub">支持直接粘贴 B站 / 掘金 / YouTube / 小红书 / 抖音 / 快手 / 知乎 / X / Reddit 作品链接自动识别采集</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="trk-plat-flt" style="width:auto;min-width:105px;padding:4px 8px;font-size:12px;"><option value="all">全部平台</option></select>
+          <div class="mini-tabs" id="trk-st-tabs">
+            <button class="mini-tab is-active" data-ts="all">全部</button>
+            <button class="mini-tab" data-ts="ok">已同步</button>
+            <button class="mini-tab" data-ts="pending">待首采</button>
+            <button class="mini-tab" data-ts="err">异常</button>
+          </div>
+          <input type="search" id="trk-search" placeholder="搜索作品标题…" style="width:165px;" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+        <input id="trk-url" type="text" style="flex:1;min-width:260px;" placeholder="粘贴已发布作品 URL，例如 https://www.bilibili.com/video/BV1GJ411x7h7 或小红书/抖音链接" />
+        <button class="btn primary" id="btn-track-post">加入自动采集</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>平台 &amp; 作品</th><th>采集通道</th><th>最新播放/曝光</th><th>赞 / 藏 / 评</th><th>状态 / 最近同步</th><th>操作</th></tr></thead>
+          <tbody id="trk-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">社媒互动增量趋势（自动去重，不重复累计）</h3>
+          <div class="card-sub" id="eng-series-sub">近 7 天增量 · 可按平台与刻度自由切换</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="eng-chart-plat" style="width:auto;min-width:110px;padding:4px 8px;font-size:12px;"><option value="all">全部平台</option></select>
+          <div class="seg" id="eng-style-seg">
+            <button data-st="line" class="is-active">折线</button>
+            <button data-st="bar">柱状</button>
+          </div>
+          <div class="seg" id="eng-scale-seg">
+            <button data-sc="linear" class="is-active">线性</button>
+            <button data-sc="log">对数</button>
+            <button data-sc="norm">归一化%</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="eng-chart"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">各平台互动汇总</h3>
+            <div class="card-sub">点击任意平台行可交叉筛选上方作品池与右侧评论区</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <div class="mini-tabs" id="eng-plat-region">
+              <button class="mini-tab is-active" data-er="all">全部</button>
+              <button class="mini-tab" data-er="cn">国内</button>
+              <button class="mini-tab" data-er="global">海外</button>
+            </div>
+            <select id="eng-plat-sort" style="width:auto;padding:4px 8px;font-size:12px;">
+              <option value="views">按曝光排序</option>
+              <option value="likes">按点赞排序</option>
+              <option value="favorites">按收藏排序</option>
+              <option value="comments">按评论排序</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>平台</th><th>曝光 / 播放</th><th>点赞</th><th>收藏</th><th>评论 / 转发</th></tr></thead>
+            <tbody id="eng-plat-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">评论区自动识别潜在客户 <span class="badge warn mono" id="eng-cmt-cnt" style="font-size:10.5px;">0 条</span></h3>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <div class="mini-tabs" id="eng-cmt-tier">
+              <button class="mini-tab is-active" data-ct="all">全部</button>
+              <button class="mini-tab" data-ct="HOT">高意向</button>
+              <button class="mini-tab" data-ct="WARM">中意向</button>
+              <button class="mini-tab" data-ct="COLD">普通</button>
+            </div>
+            <select id="eng-cmt-plat" style="width:auto;min-width:96px;padding:4px 8px;font-size:12px;"><option value="all">全部平台</option></select>
+            <input type="search" id="eng-cmt-search" placeholder="搜索作者/评论…" style="width:130px;" />
+          </div>
+        </div>
+        <div id="eng-comments" style="max-height:360px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3B: 电商访客漏斗、15 平台通道与成交归因 -->
+  <section id="tab-ecom" class="hidden">
+    <div class="funnel-grid">
+      <div class="funnel-step">
+        <div class="kpi-lbl"><span>1. 商详浏览 UV</span><span class="badge info">全电商汇总</span></div>
+        <div class="kpi-val mono" id="ec-f-pv">0</div>
+        <div class="kpi-foot">独立站埋点 + 卖家后台 UV</div>
+      </div>
+      <div class="funnel-step">
+        <div class="kpi-lbl"><span>2. 加入购物车</span><span class="badge neutral mono" id="ec-f-atc-r">0%</span></div>
+        <div class="kpi-val mono" id="ec-f-atc">0</div>
+        <div class="kpi-foot">商详加购转化率</div>
+      </div>
+      <div class="funnel-step">
+        <div class="kpi-lbl"><span>3. 发起结账</span><span class="badge neutral">结账漏斗</span></div>
+        <div class="kpi-val mono" id="ec-f-chk">0</div>
+        <div class="kpi-foot">独立站结账 + 平台下单</div>
+      </div>
+      <div class="funnel-step">
+        <div class="kpi-lbl"><span>4. 成交订单 &amp; GMV</span><span class="badge ok mono" id="ec-f-pur-r">0%</span></div>
+        <div class="kpi-val mono" id="ec-f-gmv">¥0</div>
+        <div class="kpi-foot" id="ec-f-ord-sub">0 笔成交 · 同步总览与 SocialROI</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">17 平台全电商监测通道（独立站 · 国内电商 · O2O 即时零售 · 跨境电商）</h3>
+          <div class="card-sub">按分层筛选通道状态 · 点击任意卡片配置密钥</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="mini-tabs" id="ec-ch-tier-tabs">
+            <button class="mini-tab is-active" data-et="all">全部</button>
+            <button class="mini-tab" data-et="independent">独立站</button>
+            <button class="mini-tab" data-et="cn_marketplace">国内</button>
+            <button class="mini-tab" data-et="o2o_instant">O2O 医药</button>
+            <button class="mini-tab" data-et="global_marketplace">跨境</button>
+            <button class="mini-tab" data-et="ready">已就绪</button>
+          </div>
+          <button class="btn sm" id="btn-ec-open-cfg">配置电商 API 密钥</button>
+        </div>
+      </div>
+      <div id="ecom-channel-matrix" class="ch-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">各电商平台表现可视化对比</h3>
+          <div class="card-sub">按分层与核心指标横向对比 · 点击柱体可一键过滤下方订单与卖家同步流水</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="mini-tabs" id="ec-bar-tier-tabs">
+            <button class="mini-tab is-active" data-et="all">全部分层</button>
+            <button class="mini-tab" data-et="independent">独立站</button>
+            <button class="mini-tab" data-et="cn_marketplace">国内平台</button>
+            <button class="mini-tab" data-et="o2o_instant">O2O 医药</button>
+            <button class="mini-tab" data-et="global_marketplace">跨境</button>
+          </div>
+          <div class="seg" id="ec-bar-metric-seg">
+            <button data-em="gmv_rmb" class="is-active">GMV ¥</button>
+            <button data-em="orders">订单数</button>
+            <button data-em="uv">访客 UV</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="ec-plat-chart"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">各电商平台访客与成交 GMV</h3>
+            <div class="card-sub">支持按分层筛选与按指标排序</div>
+          </div>
+          <select id="ec-plat-sort" style="width:auto;padding:4px 8px;font-size:12px;">
+            <option value="gmv_rmb">按 GMV 降序</option>
+            <option value="orders">按订单降序</option>
+            <option value="uv">按 UV 降序</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>电商平台</th><th>分层</th><th>商详 UV</th><th>成交订单</th><th>成交 GMV (¥)</th></tr></thead>
+            <tbody id="ec-plat-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">订单与卖家后台同步流水 <span class="badge ok mono" id="ec-ord-cnt" style="font-size:10.5px;">0 条</span></h3>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <div class="mini-tabs" id="ec-ord-kind">
+              <button class="mini-tab is-active" data-ok="all">全部</button>
+              <button class="mini-tab" data-ok="order">实时订单</button>
+              <button class="mini-tab" data-ok="snapshot">卖家同步</button>
+            </div>
+            <select id="ec-ord-plat" style="width:auto;min-width:96px;padding:4px 8px;font-size:12px;"><option value="all">全部平台</option></select>
+            <input type="search" id="ec-ord-search" placeholder="搜索店铺/商品…" style="width:130px;" />
+            <button class="btn sm" id="btn-export-ecom">导出 CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>平台 / 店铺</th><th>商品 / 订单</th><th>来源渠道</th><th>成交额 (¥)</th></tr></thead>
+            <tbody id="ec-orders-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: 外挂密钥、Webhook 与埋点 -->
+  <section id="tab-setup" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">TikHub 聚合采集外挂（1 个 Key 覆盖抖音 / 小红书 / 快手 / TikTok / X）</h3>
+          <div class="card-sub">填入 api.tikhub.io API Key 后，NAS 24×7 服务端直接采集 5 大平台播放/点赞/收藏与评论区线索，无需常开浏览器 · 仅保存在本机 NAS 数据库</div>
+        </div>
+        <span class="badge neutral" id="setup-tikhub-badge">未配置</span>
+      </div>
+      <div class="tikhub-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;font-weight:700;">TikHub API Key <span class="mono card-sub" id="setup-tikhub-masked" style="margin-left:6px;"></span></div>
+          <a href="https://user.tikhub.io/" target="_blank" rel="noopener" class="card-sub" style="color:var(--accent);text-decoration:none;font-weight:600;">前往 user.tikhub.io 获取 Key &rarr;</a>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="setup-tikhub-input" type="password" autocomplete="new-password" style="flex:1;min-width:240px;" placeholder="粘贴 TikHub API Key（保存后自动脱敏展示，不会明文回传）" />
+          <button class="btn primary" id="btn-setup-tikhub-save">保存并启用 TikHub</button>
+          <button class="btn" id="btn-setup-tikhub-test">测试连通性</button>
+          <button class="btn danger hidden" id="btn-setup-tikhub-clear">清除密钥</button>
+        </div>
+        <div id="setup-tikhub-msg" class="card-sub" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card-head" style="margin-top:16px;">
+        <div>
+          <h3 class="card-title">电商与官方平台 API 密钥配置（9 社媒 + 5 电商，可选）</h3>
+          <div class="card-sub">支持 YouTube / Meta / 微信公众号 / 抖音蓝V / 小红书专业号，以及 Shopify / WooCommerce / Amazon SP-API / 抖店 / TikTok Shop</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>平台 / 密钥</th><th>状态</th><th>输入新密钥（仅本机存储）</th><th>操作</th></tr></thead>
+          <tbody id="setup-keys-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">官方实时 Webhook 回调地址（评论 / 私信秒级自动推送）</h3>
+          <div class="card-sub">填进对应平台开发者后台，无需定时轮询，读者评论或私信瞬间直达线索库</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>平台</th><th>回调端点 URL</th><th>支持事件</th></tr></thead>
+          <tbody id="wh-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">独立站轻量埋点脚本（&lt;2KB）</h3>
+          <div class="card-sub">无需替换现有统计，同时兼容 Umami / Rybbit / Plausible / GA4</div>
+        </div>
+        <button class="btn sm" id="btn-copy-embed">复制代码</button>
+      </div>
+      <code id="embed-code" style="display:block;padding:10px 12px;">加载中…</code>
+      <div class="card-sub" style="margin-top:8px;">独立站电商（Shopify / WooCommerce / Shopline / 自建站）自动识别 <code>/products/</code> 商详浏览，并可调用 <code>via54Pulse.track('add_to_cart', { product_id, price, currency })</code> 追踪加购/结账漏斗。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Nginx / Cloudflare 访问日志批量导入</h3>
+          <div class="card-sub">支持 Combined Log 与 Cloudflare JSON，自动识别 AI 爬虫与云机房 IP</div>
+        </div>
+        <button class="btn primary sm" id="btn-ingest">解析并导入</button>
+      </div>
+      <textarea id="logs" rows="4" class="mono">203.0.113.42 - - [26/Dec/2026:17:00:00 +0800] "GET /guides/geo?utm_source=xiaohongshu&utm_content=cnt_nas_verify_01 HTTP/1.1" 200 4120 "https://xhslink.com/" "Mozilla/5.0"
+{"ClientIP":"44.208.1.9","ClientRequestURI":"/guides/geo?utm_content=cnt_nas_verify_01","ClientRequestUserAgent":"PerplexityBot/1.0"}</textarea>
+      <div id="ingest-msg" class="card-sub" style="color:var(--green);margin-top:8px;"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 右侧滑出抽屉：TikHub 聚合采集外挂与官方平台密钥 -->
+<div class="drawer-mask" id="cfg-mask">
+  <div class="drawer">
+    <div class="card-head" style="margin-bottom:14px;">
+      <div>
+        <h3 class="card-title">TikHub 外挂与平台 API 密钥</h3>
+        <div class="card-sub">所有密钥仅存于本机 NAS SQLite，界面永不明文回显</div>
+      </div>
+      <button class="btn sm" id="btn-close-cfg">关闭</button>
+    </div>
+
+    <div class="tikhub-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <strong style="font-size:13.5px;">TikHub 聚合采集外挂</strong>
+        <span class="badge neutral" id="drw-tikhub-badge">未配置</span>
+      </div>
+      <div class="card-sub" style="margin-bottom:10px;">1 个 Key 覆盖 <strong>抖音 / 小红书 / 快手 / TikTok / X</strong>，启用后 NAS 后台自动采集播放/点赞/收藏与评论区意向线索。<span class="mono" id="drw-tikhub-masked" style="margin-left:4px;"></span></div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <input id="drw-tikhub-input" type="password" autocomplete="new-password" placeholder="粘贴 TikHub API Key（api.tikhub.io）" />
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn primary sm" id="btn-drw-tikhub-save">保存并启用</button>
+        <button class="btn sm" id="btn-drw-tikhub-test">测试连通性</button>
+        <button class="btn danger sm hidden" id="btn-drw-tikhub-clear">清除</button>
+        <a href="https://user.tikhub.io/" target="_blank" rel="noopener" class="card-sub" style="margin-left:auto;color:var(--accent);text-decoration:none;font-weight:600;">获取 Key &rarr;</a>
+      </div>
+      <div id="drw-tikhub-msg" class="card-sub" style="margin-top:8px;"></div>
+    </div>
+
+    <div style="font-size:12.5px;font-weight:700;margin:14px 0 8px;">社媒官方与电商平台 API 密钥（可选，优先级高于 TikHub）</div>
+    <div id="drw-keys-list"></div>
+  </div>
+</div>
+
+<script type="module">
+  import { esc, fmtNum, downloadCSV, initThemeSync, initEmbeddedMode, getInitialBrandId, brandQuery, renderLineChart, renderBarChart, renderDonut, renderBarList, showToast } from './omni-charts.js';
+
+  const SRC_CN = {
+    xiaohongshu:'小红书', zhihu:'知乎', douyin:'抖音', wechat_oa:'微信公众号',
+    bilibili:'B站', youtube:'YouTube', x:'X', reddit:'Reddit',
+    kuaishou:'快手', wechat_channels:'视频号', juejin:'掘金', '(direct)':'直接访问',
+    shopify:'Shopify', woocommerce:'WooCommerce', shopline:'SHOPLINE', shoplazza:'店匠',
+    taobao_tmall:'淘宝/天猫', jd:'京东', pinduoduo:'拼多多', douyin_shop:'抖音小店',
+    xhs_shop:'小红书店铺', wechat_shop:'微信小店', amazon:'Amazon', tiktok_shop:'TikTok Shop', shopee:'Shopee',
+    meituan_health:'美团买药', eleme_health:'饿了么买药',
+  };
+  const GLOBAL_SOCIAL = new Set(['youtube', 'tiktok', 'x', 'reddit', 'facebook', 'instagram']);
+
+  let curDays = 7;
+  let activeBrandId = getInitialBrandId();
+  let curChartMode = 'all';
+  let pulseStyle = 'line';
+  let pulseScale = 'linear';
+  let mapKind = 'all';
+  let hitsKind = 'all';
+  let hitsSrc = 'all';
+  let hitsSearch = '';
+  let hitsCrossFilter = null; // { kind: 'src'|'bot'|'path', val, label }
+  let slCache = [];
+  let slPlatFlt = 'all';
+  let slSort = 'clicks_desc';
+  let slSearch = '';
+  let trkCache = [];
+  let trkPlatFlt = 'all';
+  let trkStatusFlt = 'all';
+  let trkSearch = '';
+  let engChartPlat = 'all';
+  let engChartStyle = 'line';
+  let engChartScale = 'linear';
+  let engSeriesCache = [];
+  let engSummaryCache = null;
+  let engPlatRegion = 'all';
+  let engPlatSort = 'views';
+  let engCmtTier = 'all';
+  let engCmtPlat = 'all';
+  let engCmtSearch = '';
+  let ecChTier = 'all';
+  let ecBarTier = 'all';
+  let ecBarMetric = 'gmv_rmb';
+  let ecPlatSort = 'gmv_rmb';
+  let ecOrdKind = 'all';
+  let ecOrdPlat = 'all';
+  let ecOrdSearch = '';
+  let lastAnalytics = null;
+  let lastEcomData = null;
+  let canManageSecrets = true;
+  let activeTab = 'traffic';
+  let worldMapCache = null;
+  let mapView = { x: 0, y: 0, w: 960, h: 460 };
+  const MAP_PRESETS = { world: [0, 0, 960, 460], apac: [610, 105, 290, 225], useu: [105, 45, 495, 230] };
+
+  initThemeSync((msg) => {
+    let needReload = false;
+    if (msg.days && msg.days !== curDays) { curDays = msg.days; needReload = true; }
+    if (msg.brand_id && msg.brand_id !== activeBrandId) { activeBrandId = msg.brand_id; needReload = true; }
+    if (needReload) { initMeta(); loadAll(); }
+    else if (lastAnalytics) renderWorldMap(lastAnalytics.map_points, lastAnalytics.by_country);
+  });
+
+  const getShortBase = () => {
+    const isMounted = window.location.pathname.includes('/m/pulse-analytics');
+    return new URL(isMounted ? '../../r/' : './r/', window.location.href).href;
+  };
+
+  // Sub-tabs
+  function selectPulseTab(t) {
+    if (!['traffic', 'shortlinks', 'engagement', 'ecom', 'setup'].includes(t)) return;
+    activeTab = t;
+    document.querySelectorAll('#pulse-tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.tab === t));
+    ['traffic', 'shortlinks', 'engagement', 'ecom', 'setup'].forEach(id => {
+      document.getElementById('tab-' + id).classList.toggle('hidden', id !== t);
+    });
+    const isEmb = document.body.classList.contains('is-embedded');
+    const kpiGrid = document.querySelector('.kpi-grid');
+    if (kpiGrid) kpiGrid.classList.toggle('hidden', isEmb && (t === 'ecom' || t === 'setup' || t === 'shortlinks'));
+    const topCfg = document.getElementById('btn-top-cfg');
+    if (topCfg) topCfg.classList.toggle('hidden', !canManageSecrets || (isEmb && t === 'setup'));
+    const cidSel = document.getElementById('active-cid');
+    if (cidSel) cidSel.classList.toggle('hidden', isEmb && t === 'setup');
+    if (t === 'traffic' && lastAnalytics) renderWorldMap(lastAnalytics.map_points, lastAnalytics.by_country);
+  }
+  document.querySelectorAll('#pulse-tabs button').forEach(btn => {
+    btn.onclick = () => selectPulseTab(btn.dataset.tab);
+  });
+  initEmbeddedMode((p) => { if (p.tab) selectPulseTab(p.tab); });
+
+  // Demo popover menu
+  const pop = document.getElementById('demo-pop');
+  document.getElementById('btn-demo-menu').onclick = (e) => { e.stopPropagation(); pop.classList.toggle('is-open'); };
+  document.addEventListener('click', () => pop.classList.remove('is-open'));
+
+  // Natural Earth 110m Projection
+  function projectNE(lon, lat, md) {
+    const l = (Number(lon) * Math.PI) / 180, p = (Number(lat) * Math.PI) / 180;
+    const p2 = p * p, p4 = p2 * p2;
+    const xRaw = l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)));
+    const yRaw = p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + p2 * 0.028874 - 0.005916 * p4)));
+    return [md.translate[0] + xRaw * md.scale, md.translate[1] - yRaw * md.scale];
+  }
+
+  function applyMapVB() {
+    const svg = document.querySelector('#ip-world-map svg.geo-map-svg');
+    if (!svg) return;
+    mapView.w = Math.max(160, Math.min(960, mapView.w));
+    mapView.h = mapView.w * (460 / 960);
+    mapView.x = Math.max(-40, Math.min(960 - mapView.w + 40, mapView.x));
+    mapView.y = Math.max(-30, Math.min(460 - mapView.h + 30, mapView.y));
+    svg.setAttribute('viewBox', `${mapView.x.toFixed(1)} ${mapView.y.toFixed(1)} ${mapView.w.toFixed(1)} ${mapView.h.toFixed(1)}`);
+  }
+
+  document.querySelectorAll('#ip-map-presets button').forEach(b => {
+    b.onclick = () => {
+      const vb = MAP_PRESETS[b.dataset.region] || MAP_PRESETS.world;
+      mapView = { x: vb[0], y: vb[1], w: vb[2], h: vb[3] };
+      applyMapVB();
+      document.querySelectorAll('#ip-map-presets button').forEach(x => x.classList.toggle('is-active', x === b));
+    };
+  });
+  document.querySelectorAll('#ip-map-toolbar [data-zoom]').forEach(b => {
+    b.onclick = () => {
+      const z = b.dataset.zoom;
+      if (z === 'reset') { mapView = { x: 0, y: 0, w: 960, h: 460 }; applyMapVB(); return; }
+      const cx = mapView.x + mapView.w / 2, cy = mapView.y + mapView.h / 2;
+      mapView.w *= (z === 'in' ? 0.72 : 1.38);
+      mapView.h = mapView.w * (460 / 960);
+      mapView.x = cx - mapView.w / 2; mapView.y = cy - mapView.h / 2;
+      applyMapVB();
+    };
+  });
+
+  async function renderWorldMap(points, byCountry) {
+    const box = document.getElementById('ip-world-map');
+    try {
+      if (!worldMapCache) worldMapCache = await fetch('./world-map-data.json').then(r => r.json());
+    } catch {
+      box.innerHTML = '<div class="card-sub" style="padding:40px;text-align:center;">地图资源未就绪</div>';
+      return;
+    }
+    const md = worldMapCache;
+    const cMap = {};
+    let maxC = 1;
+    (byCountry || []).forEach(c => { cMap[c.code] = c; if (c.pv > maxC) maxC = c.pv; });
+    const heatCls = pv => {
+      if (!pv) return '';
+      const r = Math.log(1 + pv) / Math.log(1 + maxC);
+      return r >= 0.78 ? 'heat-4' : r >= 0.55 ? 'heat-3' : r >= 0.30 ? 'heat-2' : 'heat-1';
+    };
+    const paths = md.countries.map(c => {
+      const st = c.code ? cMap[c.code] : null;
+      return `<path class="geo-country ${st ? heatCls(st.pv) : ''}" d="${c.d}" data-name="${esc(st?.name || c.zh || c.name)}" data-pv="${st?.pv || 0}" data-ips="${st?.ips || 0}"/>`;
+    }).join('');
+    const pts = (points || []).filter(p => {
+      if (p.lat == null || p.lon == null) return false;
+      if (mapKind === 'res') return (p.res_ratio || 0) >= 50;
+      if (mapKind === 'dc') return (p.res_ratio || 0) < 50;
+      return true;
+    });
+    const maxP = Math.max(1, ...pts.map(p => p.pv || 1));
+    const bubbles = pts.map((p, i) => {
+      const [cx, cy] = projectNE(p.lon, p.lat, md);
+      const r = (3.8 + Math.sqrt((p.pv || 1) / maxP) * 13).toFixed(1);
+      const col = (p.res_ratio || 0) >= 50 ? '#059669' : '#D97706';
+      const pulse = i < 4 ? `<circle class="geo-bubble-pulse" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="none" stroke="${col}" stroke-width="1.5"/>` : '';
+      return `${pulse}<circle class="mp-pt" data-i="${i}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${col}" fill-opacity="0.68" stroke="#fff" stroke-width="1.1"/>`;
+    }).join('');
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    box.innerHTML = `<svg class="geo-map-svg" viewBox="${mapView.x} ${mapView.y} ${mapView.w} ${mapView.h}" preserveAspectRatio="xMidYMid meet">
+      <defs><linearGradient id="geoOceanGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${isDark ? '#0A1930' : '#EAF4FD'}"/><stop offset="100%" stop-color="${isDark ? '#0D213D' : '#D7E9FA'}"/></linearGradient></defs>
+      <path class="geo-sphere" d="${md.spherePath}"/><path class="geo-grat" d="${md.graticulePath}"/><g>${paths}</g><g>${bubbles}</g>
+    </svg><div class="chart-tip" id="mp-tip"></div>`;
+
+    const svg = box.querySelector('svg');
+    const tip = box.querySelector('#mp-tip');
+    const show = (ev, html) => {
+      tip.innerHTML = html; tip.style.display = 'block';
+      const rc = box.getBoundingClientRect();
+      tip.style.left = Math.min(rc.width - 210, Math.max(8, ev.clientX - rc.left + 10)) + 'px';
+      tip.style.top = Math.max(8, ev.clientY - rc.top - 50) + 'px';
+    };
+    box.querySelectorAll('.mp-pt').forEach(el => {
+      el.onmousemove = ev => { const p = pts[Number(el.dataset.i)]; show(ev, `<b>${esc(p.country)} · ${esc(p.city)}</b><div>PV: ${p.pv} · 独立 IP: ${p.ips} · 住宅占比 ${p.res_ratio}%</div>`); };
+      el.onmouseleave = () => { tip.style.display = 'none'; };
+    });
+    box.querySelectorAll('.geo-country').forEach(el => {
+      el.onmousemove = ev => { show(ev, `<b>${esc(el.dataset.name)}</b><div>PV: ${el.dataset.pv} · 独立 IP: ${el.dataset.ips}</div>`); };
+      el.onmouseleave = () => { tip.style.display = 'none'; };
+    });
+    let drag = false, sx = 0, sy = 0, vx = 0, vy = 0;
+    svg.onpointerdown = ev => { drag = true; sx = ev.clientX; sy = ev.clientY; vx = mapView.x; vy = mapView.y; svg.setPointerCapture(ev.pointerId); };
+    svg.onpointermove = ev => {
+      if (!drag) return;
+      const rc = svg.getBoundingClientRect();
+      mapView.x = vx - (ev.clientX - sx) * (mapView.w / rc.width);
+      mapView.y = vy - (ev.clientY - sy) * (mapView.h / rc.height);
+      applyMapVB();
+    };
+    svg.onpointerup = () => { drag = false; };
+  }
+
+  function drawPulseChart() {
+    if (!lastAnalytics) return;
+    let lines;
+    if (curChartMode === 'human') lines = [{ key: 'human', label: '真实访客', color: '#0866FF' }];
+    else if (curChartMode === 'ai_bot') lines = [{ key: 'ai_bot', label: 'AI 爬虫', color: '#6D28D9' }];
+    else if (curChartMode === 'shortlink') lines = [{ key: 'shortlink', label: '归因短链点击', color: '#059669' }];
+    else lines = [{ key: 'human', label: '真实访客', color: '#0866FF' }, { key: 'ai_bot', label: 'AI 爬虫', color: '#6D28D9' }];
+    renderLineChart(document.getElementById('pulse-chart'), lastAnalytics.series || [], lines, {
+      mode: pulseStyle,
+      scale: pulseScale,
+    });
+  }
+
+  function renderHitsTable() {
+    const allHits = lastAnalytics?.recent_hits || [];
+    const xBtn = document.getElementById('btn-hits-clear-x');
+    if (xBtn) {
+      if (hitsCrossFilter) {
+        xBtn.textContent = `${hitsCrossFilter.label} ×`;
+        xBtn.classList.remove('hidden');
+      } else {
+        xBtn.classList.add('hidden');
+      }
+    }
+    const q = hitsSearch.trim().toLowerCase();
+    const rows = allHits.filter(h => {
+      if (hitsKind !== 'all' && h.traffic_kind !== hitsKind) return false;
+      if (hitsSrc !== 'all' && (h.utm_source || '(direct)') !== hitsSrc) return false;
+      if (hitsCrossFilter) {
+        if (hitsCrossFilter.kind === 'src' && (h.utm_source || '(direct)') !== hitsCrossFilter.val) return false;
+        if (hitsCrossFilter.kind === 'bot' && (h.bot_name || '') !== hitsCrossFilter.val) return false;
+        if (hitsCrossFilter.kind === 'path' && (h.path || '') !== hitsCrossFilter.val) return false;
+      }
+      if (q) {
+        const hay = `${h.path || ''} ${h.country || ''} ${h.city || ''} ${h.org || ''} ${h.bot_name || ''} ${h.utm_source || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const cntEl = document.getElementById('hits-count');
+    if (cntEl) cntEl.textContent = rows.length === allHits.length ? `${allHits.length} 条` : `${rows.length} / ${allHits.length} 条`;
+    const htb = document.getElementById('hits-tbody');
+    htb.innerHTML = rows.map(h => `
+      <tr>
+        <td class="mono" style="font-size:11.5px;color:var(--text-3);">${esc(h.ts.slice(5, 16).replace('T', ' '))}</td>
+        <td>${h.traffic_kind === 'ai_bot' ? `<span class="badge purple">${esc(h.bot_name || 'AI Bot')}</span>` : '<span class="badge info">真人</span>'}</td>
+        <td>${esc(SRC_CN[h.utm_source] || h.utm_source)}</td>
+        <td class="mono" style="font-size:11.5px;">${esc(h.path)}</td>
+        <td style="font-size:12px;">${esc(h.country)} · ${esc(h.city)} <span class="card-sub">(${esc(h.org)})</span></td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:18px;">暂无匹配的访问流水</td></tr>';
+  }
+
+  document.querySelectorAll('#an-chart-tabs button').forEach(btn => {
+    btn.onclick = () => {
+      curChartMode = btn.dataset.mode;
+      document.querySelectorAll('#an-chart-tabs button').forEach(b => b.classList.toggle('is-active', b === btn));
+      drawPulseChart();
+    };
+  });
+  document.querySelectorAll('#pulse-style-seg button').forEach(btn => {
+    btn.onclick = () => { pulseStyle = btn.dataset.st; document.querySelectorAll('#pulse-style-seg button').forEach(b => b.classList.toggle('is-active', b === btn)); drawPulseChart(); };
+  });
+  document.querySelectorAll('#pulse-scale-seg button').forEach(btn => {
+    btn.onclick = () => { pulseScale = btn.dataset.sc; document.querySelectorAll('#pulse-scale-seg button').forEach(b => b.classList.toggle('is-active', b === btn)); drawPulseChart(); };
+  });
+  document.querySelectorAll('#ip-map-kind button').forEach(btn => {
+    btn.onclick = () => {
+      mapKind = btn.dataset.mk;
+      document.querySelectorAll('#ip-map-kind button').forEach(b => b.classList.toggle('is-active', b === btn));
+      if (lastAnalytics) renderWorldMap(lastAnalytics.map_points, lastAnalytics.by_country);
+    };
+  });
+  document.querySelectorAll('#hits-kind-tabs button').forEach(btn => {
+    btn.onclick = () => { hitsKind = btn.dataset.hk; document.querySelectorAll('#hits-kind-tabs button').forEach(b => b.classList.toggle('is-active', b === btn)); renderHitsTable(); };
+  });
+  document.getElementById('hits-src-filter').onchange = (e) => { hitsSrc = e.target.value; renderHitsTable(); };
+  document.getElementById('hits-search').oninput = (e) => { hitsSearch = e.target.value; renderHitsTable(); };
+  document.getElementById('btn-hits-clear-x').onclick = () => { hitsCrossFilter = null; renderHitsTable(); };
+
+  let pulseIpMask = true;
+  let pulseIpSearch = '';
+  function renderPulseIpTable() {
+    const all = lastAnalytics?.top_ips || [];
+    const q = pulseIpSearch.trim().toLowerCase();
+    const rows = all.filter(r => !q || `${r.subnet} ${r.country} ${r.city} ${r.isp} ${r.top_path}`.toLowerCase().includes(q));
+    const cnt = document.getElementById('ip-tbl-cnt');
+    if (cnt) cnt.textContent = rows.length === all.length ? `${all.length} 段` : `${rows.length}/${all.length}`;
+    const tb = document.getElementById('pulse-ip-tbody');
+    if (!tb) return;
+    tb.innerHTML = rows.map(r => {
+      const isDc = r.network_class === 'cloud_datacenter';
+      return `<tr>
+        <td class="mono">${esc(pulseIpMask ? r.subnet_masked : r.subnet)}</td>
+        <td>${esc(r.country)} · ${esc(r.city)}</td>
+        <td style="font-size:11.5px;">${esc(r.isp)}</td>
+        <td><span class="badge ${isDc ? 'warn' : 'ok'}">${isDc ? '云机房 / AI' : (r.network_class === 'private_local' ? '内网' : '住宅宽带')}</span></td>
+        <td class="mono"><strong>${fmtNum(r.pv)}</strong></td>
+        <td class="mono" style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.top_path)}">${esc(r.top_path)}</td>
+        <td class="mono" style="font-size:11px;color:var(--text-3);">${esc(String(r.last_seen || '').slice(5, 16).replace('T', ' '))}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:16px;">暂无匹配 IP / 网段记录</td></tr>';
+  }
+  document.getElementById('btn-pulse-ip-mask')?.addEventListener('click', (e) => {
+    pulseIpMask = !pulseIpMask;
+    e.target.textContent = pulseIpMask ? '隐藏末段' : '显示完整网段';
+    renderPulseIpTable();
+  });
+  document.getElementById('pulse-ip-search')?.addEventListener('input', (e) => {
+    pulseIpSearch = e.target.value;
+    renderPulseIpTable();
+  });
+
+  function renderShortlinksTable() {
+    const base = getShortBase();
+    const q = slSearch.trim().toLowerCase();
+    const list = (slCache || []).filter(s => {
+      if (slPlatFlt !== 'all' && s.platform !== slPlatFlt) return false;
+      if (q && !`${s.code} ${s.label || ''} ${s.target_url || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    }).slice().sort((a, b) => slSort === 'clicks_desc'
+      ? (Number(b.clicks || 0) - Number(a.clicks || 0))
+      : String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    const cntEl = document.getElementById('sl-list-cnt');
+    if (cntEl) cntEl.textContent = list.length === slCache.length ? `${slCache.length} 条` : `${list.length} / ${slCache.length} 条`;
+    const tb = document.getElementById('sl-tbody');
+    if (!list.length) {
+      tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:20px;">暂无匹配的归因短链</td></tr>';
+      return;
+    }
+    tb.innerHTML = '';
+    for (const s of list) {
+      const fullShort = base + encodeURIComponent(s.code);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="badge info">${esc(SRC_CN[s.platform] || s.platform)}</span><div class="card-sub">${esc(s.label || s.code)}</div></td>
+        <td><code>${esc(fullShort)}</code></td>
+        <td><strong class="mono">${fmtNum(s.clicks)}</strong></td>
+        <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--text-2);" title="${esc(s.attributed_target_url)}">${esc(s.target_url)}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn sm" data-copy="${esc(fullShort)}">复制</button>
+          <button class="btn sm" data-qr="${esc(s.code)}">二维码</button>
+          <button class="btn sm" data-test="${esc(s.code)}">测试跳转</button>
+        </td>
+      `;
+      tr.querySelector('[data-copy]').onclick = () => { navigator.clipboard?.writeText(fullShort); showToast('已复制短链'); };
+      tr.querySelector('[data-qr]').onclick = () => {
+        const qrSrc = `./api/v1/shortlinks/${encodeURIComponent(s.code)}/qr.svg?url=${encodeURIComponent(fullShort)}`;
+        document.getElementById('qr-img').src = qrSrc;
+        document.getElementById('qr-dl').href = qrSrc;
+        document.getElementById('qr-dl').download = `via54-qr-${s.code}.svg`;
+        document.getElementById('qr-title').textContent = `${SRC_CN[s.platform] || s.platform} · /r/${s.code}`;
+        document.getElementById('qr-url-text').textContent = fullShort;
+        document.getElementById('qr-drawer').classList.remove('hidden');
+      };
+      tr.querySelector('[data-test]').onclick = async () => {
+        await fetch(`./r/${encodeURIComponent(s.code)}`, { redirect: 'manual' }).catch(() => {});
+        showToast(`已触发 /r/${s.code} 302 跳转追踪`);
+        await loadAll();
+      };
+      tb.appendChild(tr);
+    }
+  }
+
+  async function loadShortlinks() {
+    const data = await fetch('./api/v1/shortlinks' + brandQuery(activeBrandId)).then(r => r.json());
+    slCache = data.shortlinks || [];
+    const sel = document.getElementById('sl-flt-plat');
+    if (sel) {
+      const plats = [...new Set(slCache.map(s => s.platform).filter(Boolean))];
+      sel.innerHTML = '<option value="all">全部渠道</option>' + plats.map(p => `<option value="${esc(p)}">${esc(SRC_CN[p] || p)}</option>`).join('');
+      sel.value = plats.includes(slPlatFlt) ? slPlatFlt : 'all';
+    }
+    renderShortlinksTable();
+  }
+  document.getElementById('sl-flt-plat').onchange = (e) => { slPlatFlt = e.target.value; renderShortlinksTable(); };
+  document.getElementById('sl-sort').onchange = (e) => { slSort = e.target.value; renderShortlinksTable(); };
+  document.getElementById('sl-search').oninput = (e) => { slSearch = e.target.value; renderShortlinksTable(); };
+
+  const MODE_CN = {
+    public_api: '<span class="badge ok">免登录直采</span>',
+    official_api: '<span class="badge info">官方 API</span>',
+    webhook: '<span class="badge purple">Webhook 秒推</span>',
+    local_companion: '<span class="badge warn">Chrome 静默同步</span>',
+    tikhub: '<span class="badge info">TikHub 聚合</span>',
+  };
+
+  async function loadConnectorConfig() {
+    const resp = await fetch('./api/v1/collector/config');
+    if (resp.status === 403 || resp.status === 401) {
+      canManageSecrets = false;
+      ['btn-top-cfg', 'btn-open-cfg', 'btn-ec-open-cfg'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+      const pill = document.getElementById('tikhub-status-pill');
+      if (pill) { pill.className = 'badge neutral'; pill.textContent = '密钥由系统管理员托管'; }
+      return;
+    }
+    canManageSecrets = true;
+    const cfg = await resp.json();
+    const keys = cfg.keys || [];
+    const th = keys.find(k => k.key === 'TIKHUB_API_KEY') || {};
+    const thOn = !!cfg.tikhub_enabled;
+
+    const pill = document.getElementById('tikhub-status-pill');
+    if (pill) {
+      pill.className = 'badge ' + (thOn ? 'ok' : 'neutral');
+      pill.textContent = thOn ? `TikHub 外挂已启用 (${th.masked || '已配置'})` : 'TikHub 外挂未配置';
+    }
+    const topDot = document.getElementById('top-tikhub-dot');
+    if (topDot) topDot.style.background = thOn ? 'var(--green)' : 'var(--text-3)';
+    for (const prefix of ['setup', 'drw']) {
+      const b = document.getElementById(`${prefix}-tikhub-badge`);
+      const m = document.getElementById(`${prefix}-tikhub-masked`);
+      const clr = document.getElementById(`btn-${prefix}-tikhub-clear`);
+      if (b) {
+        b.className = 'badge ' + (thOn ? 'ok' : 'neutral');
+        b.textContent = thOn ? (th.source === 'env' ? '环境变量已启用' : '已启用') : '未配置';
+      }
+      if (m) m.textContent = th.masked ? `当前: ${th.masked}` : '';
+      if (clr) clr.classList.toggle('hidden', th.source !== 'ui_saved');
+    }
+
+    const officialKeys = keys.filter(k => k.group === 'official' || k.group === 'ecommerce');
+    const stBody = document.getElementById('setup-keys-tbody');
+    if (stBody) {
+      stBody.innerHTML = '';
+      for (const item of officialKeys) {
+        const tr = document.createElement('tr');
+        const stBadge = item.configured
+          ? `<span class="badge ok">${item.source === 'env' ? '环境变量' : '已保存'}</span><div class="card-sub mono">${esc(item.masked)}</div>`
+          : '<span class="badge neutral">未配置</span>';
+        tr.innerHTML = `
+          <td><strong>${esc(item.platforms)}</strong><div class="card-sub">${esc(item.label)} · ${esc(item.hint)}</div></td>
+          <td>${stBadge}</td>
+          <td><input type="password" autocomplete="new-password" data-key-input="${esc(item.key)}" placeholder="输入 ${esc(item.key)}" style="min-width:190px;" /></td>
+          <td style="white-space:nowrap;">
+            <button class="btn primary sm" data-save-key="${esc(item.key)}">保存</button>
+            ${item.source === 'ui_saved' ? `<button class="btn danger sm" data-clear-key="${esc(item.key)}">清除</button>` : ''}
+          </td>
+        `;
+        tr.querySelector('[data-save-key]').onclick = async () => {
+          const inp = tr.querySelector('[data-key-input]');
+          const val = inp.value.trim();
+          if (!val) return showToast('请先输入密钥');
+          await saveSingleKey(item.key, val);
+          inp.value = '';
+        };
+        const clrBtn = tr.querySelector('[data-clear-key]');
+        if (clrBtn) clrBtn.onclick = () => saveSingleKey(item.key, '__CLEAR__');
+        stBody.appendChild(tr);
+      }
+    }
+
+    const drwList = document.getElementById('drw-keys-list');
+    if (drwList) {
+      drwList.innerHTML = '';
+      for (const item of officialKeys) {
+        const row = document.createElement('div');
+        row.className = 'key-row';
+        row.innerHTML = `
+          <div class="key-row-top">
+            <div><strong>${esc(item.platforms)}</strong> <span class="card-sub">${esc(item.label)}</span></div>
+            ${item.configured ? `<span class="badge ok mono">${esc(item.masked)}</span>` : '<span class="badge neutral">未配置</span>'}
+          </div>
+          <div class="key-row-act">
+            <input type="password" autocomplete="new-password" data-drw-inp="${esc(item.key)}" placeholder="${esc(item.hint)}" />
+            <button class="btn primary sm" data-drw-save="${esc(item.key)}">保存</button>
+            ${item.source === 'ui_saved' ? `<button class="btn danger sm" data-drw-clr="${esc(item.key)}">清除</button>` : ''}
+          </div>
+        `;
+        row.querySelector('[data-drw-save]').onclick = async () => {
+          const inp = row.querySelector('[data-drw-inp]');
+          const val = inp.value.trim();
+          if (!val) return showToast('请先输入密钥');
+          await saveSingleKey(item.key, val);
+          inp.value = '';
+        };
+        const clrBtn = row.querySelector('[data-drw-clr]');
+        if (clrBtn) clrBtn.onclick = () => saveSingleKey(item.key, '__CLEAR__');
+        drwList.appendChild(row);
+      }
+    }
+  }
+
+  async function saveSingleKey(keyName, value) {
+    const r = await fetch('./api/v1/collector/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys: { [keyName]: value } }),
+    }).then(x => x.json());
+    if (r.error) { showToast('保存失败：' + r.error); return false; }
+    showToast(value === '__CLEAR__' ? `已清除 ${keyName}` : `已保存并启用 ${keyName}`);
+    await loadAll();
+    return true;
+  }
+
+  async function runTikhubTest(inputId, msgId) {
+    const inp = document.getElementById(inputId);
+    const msg = document.getElementById(msgId);
+    const candidate = inp ? inp.value.trim() : '';
+    msg.style.color = 'var(--text-2)';
+    msg.textContent = '正在向 api.tikhub.io 校验连通性与余额…';
+    const r = await fetch('./api/v1/collector/tikhub/test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: candidate }),
+    }).then(x => x.json());
+    if (r.ok) {
+      msg.style.color = 'var(--green)';
+      const bal = r.balance != null ? ` · 余额 ${r.balance}` : '';
+      msg.textContent = `连通成功：${r.email || 'TikHub Account'}${bal}`;
+      showToast('TikHub API 连通性验证通过');
+    } else {
+      msg.style.color = 'var(--red)';
+      msg.textContent = `连通失败：${r.error || '请检查 API Key 是否有效或 NAS 外网访问'}`;
+    }
+  }
+
+  function openCfgDrawer() {
+    if (!canManageSecrets) {
+      showToast('当前角色无权修改 API 密钥，请联系管理员在「系统与连接中心」配置');
+      return;
+    }
+    document.getElementById('cfg-mask').classList.add('is-open');
+    loadConnectorConfig();
+  }
+
+  function renderTrackedPosts() {
+    const q = trkSearch.trim().toLowerCase();
+    const posts = (trkCache || []).filter(p => {
+      if (trkPlatFlt !== 'all' && p.platform !== trkPlatFlt) return false;
+      if (trkStatusFlt === 'ok' && p.last_status !== 'ok') return false;
+      if (trkStatusFlt === 'pending' && p.last_status !== 'pending') return false;
+      if (trkStatusFlt === 'err' && (p.last_status === 'ok' || p.last_status === 'pending')) return false;
+      if (q && !`${p.title || ''} ${p.external_url || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const cnt = document.getElementById('trk-count');
+    if (cnt) cnt.textContent = posts.length === trkCache.length ? `${trkCache.length} 条` : `${posts.length} / ${trkCache.length} 条`;
+    const tb = document.getElementById('trk-tbody');
+    tb.innerHTML = '';
+    for (const p of posts) {
+      const tr = document.createElement('tr');
+      const stBadge = p.last_status === 'ok'
+        ? '<span class="badge ok">已同步</span>'
+        : (p.last_status === 'pending' ? '<span class="badge neutral">待首采</span>' : `<span class="badge warn" title="${esc(p.last_error)}">${esc(p.last_status)}</span>`);
+      tr.innerHTML = `
+        <td><span class="badge info">${esc(SRC_CN[p.platform] || p.platform)}</span> <strong style="margin-left:4px;">${esc(p.title)}</strong><div class="card-sub mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.external_url)}</div></td>
+        <td>${MODE_CN[p.collector_mode] || esc(p.collector_mode)}</td>
+        <td class="mono"><strong>${fmtNum(p.latest_views)}</strong></td>
+        <td class="mono">${fmtNum(p.latest_likes)} / ${fmtNum(p.latest_favorites)} / ${fmtNum(p.latest_comments)}</td>
+        <td>${stBadge}<div class="card-sub mono">${p.last_polled_at ? esc(p.last_polled_at.slice(5, 16).replace('T', ' ')) : '—'}</div></td>
+        <td style="white-space:nowrap;">
+          <button class="btn sm" data-poll="${esc(p.post_id)}">立即采集</button>
+          <button class="btn danger sm" data-del="${esc(p.post_id)}">移除</button>
+        </td>
+      `;
+      tr.querySelector('[data-poll]').onclick = async () => {
+        showToast('正在采集最新数据与评论…');
+        const r = await fetch('./api/v1/collector/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: p.post_id }) }).then(x => x.json());
+        showToast(r.status === 'ok' ? `采集成功（曝光 ${fmtNum(r.ingested?.views)} · 新增评论 ${r.ingested?.comments_captured}）` : (r.message || r.status));
+        await loadAll();
+      };
+      tr.querySelector('[data-del]').onclick = async () => {
+        await fetch(`./api/v1/collector/posts/${encodeURIComponent(p.post_id)}`, { method: 'DELETE' });
+        showToast('已移除追踪');
+        await loadAll();
+      };
+      tb.appendChild(tr);
+    }
+    if (!posts.length) {
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:20px;">暂无匹配的追踪作品</td></tr>';
+    }
+  }
+
+  function renderEngSeriesChart() {
+    const platLbl = engChartPlat === 'all' ? '全部平台' : (SRC_CN[engChartPlat] || engChartPlat);
+    document.getElementById('eng-series-sub').textContent = `近 ${curDays} 天 · ${platLbl} 社媒曝光与评论增量`;
+    renderLineChart(document.getElementById('eng-chart'), engSeriesCache || [], [
+      { key: 'views', label: '新增曝光 / 播放', color: '#0866FF' },
+      { key: 'likes', label: '新增点赞', color: '#059669' },
+      { key: 'comments', label: '新增评论', color: '#D97706' },
+    ], { mode: engChartStyle, scale: engChartScale });
+  }
+
+  async function reloadEngSeries() {
+    const bqAmp = brandQuery(activeBrandId, '&');
+    const pAmp = engChartPlat !== 'all' ? `&platform=${encodeURIComponent(engChartPlat)}` : '';
+    const serData = await fetch(`./api/v1/engagement/series?days=${curDays}${bqAmp}${pAmp}`).then(r => r.json());
+    engSeriesCache = serData.series || [];
+    renderEngSeriesChart();
+  }
+
+  async function loadCollector() {
+    const bq = brandQuery(activeBrandId);
+    const bqAmp = brandQuery(activeBrandId, '&');
+    const pAmp = engChartPlat !== 'all' ? `&platform=${encodeURIComponent(engChartPlat)}` : '';
+    const [chData, postsData, serData] = await Promise.all([
+      fetch('./api/v1/collector/channels').then(r => r.json()),
+      fetch('./api/v1/collector/posts' + bq).then(r => r.json()),
+      fetch(`./api/v1/engagement/series?days=${curDays}${bqAmp}${pAmp}`).then(r => r.json()),
+    ]);
+
+    const chBox = document.getElementById('channel-matrix');
+    chBox.innerHTML = (chData.channels || []).map(c => {
+      const bCls = c.status === 'ready' ? 'ok' : (c.status === 'awaiting_companion' ? 'warn' : 'neutral');
+      const bTxt = c.status === 'ready' ? '就绪' : (c.status === 'awaiting_companion' ? '待开扩展' : '待配Key');
+      return `<div class="ch-card" data-open-cfg="1" title="点击配置 TikHub 外挂或官方 API 密钥">
+        <div class="ch-head"><strong>${esc(c.name)}</strong><span class="badge ${bCls}">${bTxt}</span></div>
+        <div class="card-sub" style="margin:0;color:var(--text-2);">${esc(c.active_channel)}</div>
+      </div>`;
+    }).join('');
+    chBox.querySelectorAll('[data-open-cfg]').forEach(el => { el.onclick = openCfgDrawer; });
+
+    trkCache = postsData.posts || [];
+    const trkSel = document.getElementById('trk-plat-flt');
+    if (trkSel) {
+      const ps = [...new Set(trkCache.map(p => p.platform).filter(Boolean))];
+      trkSel.innerHTML = '<option value="all">全部平台</option>' + ps.map(p => `<option value="${esc(p)}">${esc(SRC_CN[p] || p)}</option>`).join('');
+      trkSel.value = ps.includes(trkPlatFlt) ? trkPlatFlt : 'all';
+    }
+    renderTrackedPosts();
+
+    engSeriesCache = serData.series || [];
+    renderEngSeriesChart();
+  }
+
+  function renderEngagementTables() {
+    const data = engSummaryCache;
+    if (!data) return;
+    const ptb = document.getElementById('eng-plat-tbody');
+    const plats = (data.by_platform || []).filter(p => {
+      if (engPlatRegion === 'global') return GLOBAL_SOCIAL.has(p.platform);
+      if (engPlatRegion === 'cn') return !GLOBAL_SOCIAL.has(p.platform);
+      return true;
+    }).slice().sort((a, b) => Number(b[engPlatSort] || 0) - Number(a[engPlatSort] || 0));
+
+    ptb.innerHTML = plats.length ? plats.map(p => `
+      <tr class="clickable" data-ep="${esc(p.platform)}" title="点击按「${esc(SRC_CN[p.platform] || p.platform)}」交叉筛选作品与评论">
+        <td><span class="badge info">${esc(SRC_CN[p.platform] || p.platform)}</span></td>
+        <td class="mono"><strong>${fmtNum(p.views)}</strong></td>
+        <td class="mono">${fmtNum(p.likes)}</td>
+        <td class="mono">${fmtNum(p.favorites)}</td>
+        <td class="mono">${fmtNum(p.comments)} / ${fmtNum(p.shares)}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:20px;">暂无匹配的平台互动数据</td></tr>';
+    ptb.querySelectorAll('tr[data-ep]').forEach(tr => {
+      tr.onclick = () => {
+        const pid = tr.dataset.ep;
+        trkPlatFlt = trkPlatFlt === pid ? 'all' : pid;
+        engCmtPlat = trkPlatFlt;
+        engChartPlat = trkPlatFlt;
+        const tSel = document.getElementById('trk-plat-flt'); if (tSel) tSel.value = trkPlatFlt;
+        const cSel = document.getElementById('eng-cmt-plat'); if (cSel) cSel.value = engCmtPlat;
+        const sSel = document.getElementById('eng-chart-plat'); if (sSel) sSel.value = engChartPlat;
+        renderTrackedPosts();
+        renderEngagementTables();
+        reloadEngSeries();
+        showToast(trkPlatFlt === 'all' ? '已恢复全平台社媒视图' : `已联动筛选「${SRC_CN[pid] || pid}」趋势、作品与评论`);
+      };
+    });
+
+    const allComments = data.recent_comments || [];
+    const cq = engCmtSearch.trim().toLowerCase();
+    const comments = allComments.filter(c => {
+      if (engCmtTier !== 'all' && (c.intent_tier || 'COLD') !== engCmtTier) return false;
+      if (engCmtPlat !== 'all' && c.platform !== engCmtPlat) return false;
+      if (cq && !`${c.author || ''} ${c.comment_text || ''}`.toLowerCase().includes(cq)) return false;
+      return true;
+    });
+    const cntEl = document.getElementById('eng-cmt-cnt');
+    if (cntEl) cntEl.textContent = comments.length === allComments.length ? `${allComments.length} 条` : `${comments.length} / ${allComments.length} 条`;
+
+    const cbox = document.getElementById('eng-comments');
+    cbox.innerHTML = comments.length ? comments.map(c => {
+      const tb = c.intent_tier === 'HOT' ? '<span class="badge err">高意向</span>'
+        : (c.intent_tier === 'WARM' ? '<span class="badge warn">中意向</span>' : '<span class="badge neutral">普通</span>');
+      const lb = c.forwarded_lead_id ? '<span class="badge ok">已转入线索库</span>' : '';
+      return `<div class="comment-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+          <div><span class="badge neutral">${esc(SRC_CN[c.platform] || c.platform)}</span> <strong>${esc(c.author)}</strong></div>
+          <div style="display:flex;gap:5px;">${tb}${lb}</div>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-2);">${esc(c.comment_text)}</div>
+      </div>`;
+    }).join('') : '<div class="card-sub" style="padding:18px 0;text-align:center;">暂无匹配的捕获评论</div>';
+  }
+
+  async function loadEngagement() {
+    const data = await fetch('./api/v1/engagement/summary' + brandQuery(activeBrandId)).then(r => r.json());
+    engSummaryCache = data;
+    const tot = data.totals || {};
+    document.getElementById('k-pv').textContent = fmtNum(tot.views || 0);
+    document.getElementById('k-pl-sub').textContent = `赞 ${fmtNum(tot.likes || 0)}`;
+    document.getElementById('k-cl').textContent = fmtNum(tot.auto_leads_from_comments || 0);
+
+    const plats = (data.by_platform || []).map(p => p.platform);
+    const cPlats = [...new Set([...plats, ...(data.recent_comments || []).map(c => c.platform)].filter(Boolean))];
+    const ecSel = document.getElementById('eng-chart-plat');
+    if (ecSel) {
+      ecSel.innerHTML = '<option value="all">全部平台</option>' + cPlats.map(p => `<option value="${esc(p)}">${esc(SRC_CN[p] || p)}</option>`).join('');
+      ecSel.value = cPlats.includes(engChartPlat) ? engChartPlat : 'all';
+    }
+    const cmSel = document.getElementById('eng-cmt-plat');
+    if (cmSel) {
+      cmSel.innerHTML = '<option value="all">全部平台</option>' + cPlats.map(p => `<option value="${esc(p)}">${esc(SRC_CN[p] || p)}</option>`).join('');
+      cmSel.value = cPlats.includes(engCmtPlat) ? engCmtPlat : 'all';
+    }
+    renderEngagementTables();
+  }
+
+  document.getElementById('trk-plat-flt').onchange = (e) => { trkPlatFlt = e.target.value; renderTrackedPosts(); };
+  document.querySelectorAll('#trk-st-tabs button').forEach(btn => {
+    btn.onclick = () => { trkStatusFlt = btn.dataset.ts; document.querySelectorAll('#trk-st-tabs button').forEach(b => b.classList.toggle('is-active', b === btn)); renderTrackedPosts(); };
+  });
+  document.getElementById('trk-search').oninput = (e) => { trkSearch = e.target.value; renderTrackedPosts(); };
+  document.getElementById('eng-chart-plat').onchange = (e) => { engChartPlat = e.target.value; reloadEngSeries(); };
+  document.querySelectorAll('#eng-style-seg button').forEach(btn => {
+    btn.onclick = () => { engChartStyle = btn.dataset.st; document.querySelectorAll('#eng-style-seg button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEngSeriesChart(); };
+  });
+  document.querySelectorAll('#eng-scale-seg button').forEach(btn => {
+    btn.onclick = () => { engChartScale = btn.dataset.sc; document.querySelectorAll('#eng-scale-seg button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEngSeriesChart(); };
+  });
+  document.querySelectorAll('#eng-plat-region button').forEach(btn => {
+    btn.onclick = () => { engPlatRegion = btn.dataset.er; document.querySelectorAll('#eng-plat-region button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEngagementTables(); };
+  });
+  document.getElementById('eng-plat-sort').onchange = (e) => { engPlatSort = e.target.value; renderEngagementTables(); };
+  document.querySelectorAll('#eng-cmt-tier button').forEach(btn => {
+    btn.onclick = () => { engCmtTier = btn.dataset.ct; document.querySelectorAll('#eng-cmt-tier button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEngagementTables(); };
+  });
+  document.getElementById('eng-cmt-plat').onchange = (e) => { engCmtPlat = e.target.value; renderEngagementTables(); };
+  document.getElementById('eng-cmt-search').oninput = (e) => { engCmtSearch = e.target.value; renderEngagementTables(); };
+
+  function renderEcomViews() {
+    const data = lastEcomData;
+    if (!data) return;
+    const chBox = document.getElementById('ecom-channel-matrix');
+    const chList = (data.channels || []).filter(c => {
+      if (ecChTier === 'ready') return c.status === 'ready';
+      if (ecChTier !== 'all') return c.tier === ecChTier;
+      return true;
+    });
+    chBox.innerHTML = chList.map(c => {
+      const bCls = c.status === 'ready' ? 'ok' : (c.status === 'awaiting_companion' ? 'warn' : 'neutral');
+      const bTxt = c.status === 'ready' ? '就绪' : (c.status === 'awaiting_companion' ? '卖家伴侣' : '待配Key');
+      const tTag = c.tier === 'independent' ? '独立站' : (c.tier === 'global_marketplace' ? '跨境' : (c.tier === 'o2o_instant' ? 'O2O 医药' : '国内'));
+      return `<div class="ch-card" data-open-ec-cfg="1" title="${esc(c.capability)}">
+        <div class="ch-head"><strong>${esc(c.name)}</strong><span class="badge ${bCls}">${bTxt}</span></div>
+        <div class="card-sub" style="margin:0;color:var(--text-2);">[${tTag}] ${esc(c.active_channel)}</div>
+      </div>`;
+    }).join('') || '<div class="card-sub" style="padding:14px;">当前分层下暂无监测通道</div>';
+    chBox.querySelectorAll('[data-open-ec-cfg]').forEach(el => { el.onclick = openCfgDrawer; });
+
+    const allPlats = data.by_platform || [];
+    const tierPlats = allPlats.filter(p => ecBarTier === 'all' || p.tier === ecBarTier);
+
+    const mMeta = {
+      gmv_rmb: { label: '成交 GMV', color: '#059669', prefix: '¥' },
+      orders:  { label: '成交订单', color: '#0866FF', prefix: '' },
+      uv:      { label: '商详 UV', color: '#0891B2', prefix: '' },
+    }[ecBarMetric] || { label: '成交 GMV', color: '#059669', prefix: '¥' };
+    const barRows = tierPlats.slice().sort((a, b) => Number(b[ecBarMetric] || 0) - Number(a[ecBarMetric] || 0)).map(p => ({
+      ...p,
+      label: p.name,
+      _extra: `${p.tier_zh} · UV ${fmtNum(p.uv)} · 订单 ${fmtNum(p.orders)} · GMV ¥${fmtNum(Math.round(p.gmv_rmb || 0))}`,
+    }));
+    renderBarChart(document.getElementById('ec-plat-chart'), barRows, [
+      { key: ecBarMetric, label: mMeta.label, color: mMeta.color, prefix: mMeta.prefix },
+    ], {
+      height: 220,
+      prefix: mMeta.prefix,
+      activeKey: ecOrdPlat !== 'all' ? ecOrdPlat : '',
+      activeField: 'platform',
+      onBarClick: (r) => {
+        ecOrdPlat = ecOrdPlat === r.platform ? 'all' : r.platform;
+        const pSel = document.getElementById('ec-ord-plat');
+        if (pSel) pSel.value = ecOrdPlat;
+        renderEcomViews();
+        showToast(ecOrdPlat === 'all' ? '已恢复全部电商流水' : `已筛选「${r.name}」订单与同步流水`);
+      },
+    });
+
+    const sortedPlats = tierPlats.slice().sort((a, b) => Number(b[ecPlatSort] || 0) - Number(a[ecPlatSort] || 0));
+    const ptb = document.getElementById('ec-plat-tbody');
+    ptb.innerHTML = sortedPlats.length ? sortedPlats.map(p => `
+      <tr class="clickable" data-ecp="${esc(p.platform)}">
+        <td><strong>${esc(p.name)}</strong></td>
+        <td><span class="badge ${p.tier === 'independent' ? 'ok' : (p.tier === 'global_marketplace' ? 'info' : (p.tier === 'o2o_instant' ? 'purple' : 'warn'))}">${esc(p.tier_zh)}</span></td>
+        <td class="mono">${fmtNum(p.uv)}</td>
+        <td class="mono">${fmtNum(p.orders)}</td>
+        <td class="mono"><strong>¥${fmtNum(Math.round(p.gmv_rmb || 0))}</strong></td>
+      </tr>
+    `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:20px;">当前分层暂无电商流量与成交数据</td></tr>';
+    ptb.querySelectorAll('tr[data-ecp]').forEach(tr => {
+      tr.onclick = () => {
+        ecOrdPlat = ecOrdPlat === tr.dataset.ecp ? 'all' : tr.dataset.ecp;
+        const pSel = document.getElementById('ec-ord-plat'); if (pSel) pSel.value = ecOrdPlat;
+        renderEcomViews();
+      };
+    });
+
+    const allCombined = [
+      ...(data.recent_orders || []).map(o => ({ kind: 'order', plat: o.platform, store: o.store_name, title: `${o.product_title} (${String(o.order_id || '').startsWith('#') ? o.order_id : '#' + o.order_id})`, src: o.utm_source || o.source_mode, gmv: o.amount_rmb })),
+      ...(data.recent_snapshots || []).map(s => ({ kind: 'snapshot', plat: s.platform, store: s.store_name, title: `${s.product_title} (UV ${fmtNum(s.uv)} · ${s.orders_count}单)`, src: '卖家后台同步', gmv: s.gmv_rmb })),
+    ];
+    const oq = ecOrdSearch.trim().toLowerCase();
+    const combined = allCombined.filter(r => {
+      if (ecOrdKind !== 'all' && r.kind !== ecOrdKind) return false;
+      if (ecOrdPlat !== 'all' && r.plat !== ecOrdPlat) return false;
+      if (oq && !`${r.store || ''} ${r.title || ''} ${SRC_CN[r.plat] || r.plat}`.toLowerCase().includes(oq)) return false;
+      return true;
+    });
+    const ordCnt = document.getElementById('ec-ord-cnt');
+    if (ordCnt) ordCnt.textContent = combined.length === allCombined.length ? `${allCombined.length} 条` : `${combined.length} / ${allCombined.length} 条`;
+    const otb = document.getElementById('ec-orders-tbody');
+    otb.innerHTML = combined.length ? combined.map(r => `
+      <tr>
+        <td><span class="badge info">${esc(SRC_CN[r.plat] || r.plat)}</span><div class="card-sub">${esc(r.store)}</div></td>
+        <td>${esc(r.title)}</td>
+        <td class="card-sub">${esc(SRC_CN[r.src] || r.src)}</td>
+        <td class="mono"><strong>¥${fmtNum(Math.round(r.gmv || 0))}</strong></td>
+      </tr>
+    `).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:20px;">暂无匹配的订单或卖家后台同步流水</td></tr>';
+  }
+
+  async function loadEcom() {
+    const data = await fetch('./api/v1/ecom/summary' + brandQuery(activeBrandId)).then(r => r.json());
+    lastEcomData = data;
+    const fn = data.funnel || {};
+    const tot = data.totals || {};
+    document.getElementById('ec-f-pv').textContent = fmtNum(fn.product_view || 0);
+    document.getElementById('ec-f-atc').textContent = fmtNum(fn.add_to_cart || 0);
+    document.getElementById('ec-f-atc-r').textContent = `${fn.atc_rate_pct || 0}%`;
+    document.getElementById('ec-f-chk').textContent = fmtNum(fn.begin_checkout || 0);
+    document.getElementById('ec-f-gmv').textContent = `¥${fmtNum(Math.round(tot.total_gmv_rmb || 0))}`;
+    document.getElementById('ec-f-pur-r').textContent = `${fn.purchase_rate_pct || 0}%`;
+    document.getElementById('ec-f-ord-sub').textContent = `${fmtNum(tot.total_orders || 0)} 笔成交 · 中差评预警 ${tot.negative_reviews || 0}`;
+
+    const oPlats = [...new Set([
+      ...(data.by_platform || []).map(p => p.platform),
+      ...(data.recent_orders || []).map(o => o.platform),
+      ...(data.recent_snapshots || []).map(s => s.platform),
+    ].filter(Boolean))];
+    const pSel = document.getElementById('ec-ord-plat');
+    if (pSel) {
+      pSel.innerHTML = '<option value="all">全部平台</option>' + oPlats.map(p => `<option value="${esc(p)}">${esc(SRC_CN[p] || p)}</option>`).join('');
+      pSel.value = oPlats.includes(ecOrdPlat) ? ecOrdPlat : 'all';
+    }
+    renderEcomViews();
+  }
+
+  document.querySelectorAll('#ec-ch-tier-tabs button').forEach(btn => {
+    btn.onclick = () => { ecChTier = btn.dataset.et; document.querySelectorAll('#ec-ch-tier-tabs button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEcomViews(); };
+  });
+  document.querySelectorAll('#ec-bar-tier-tabs button').forEach(btn => {
+    btn.onclick = () => { ecBarTier = btn.dataset.et; document.querySelectorAll('#ec-bar-tier-tabs button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEcomViews(); };
+  });
+  document.querySelectorAll('#ec-bar-metric-seg button').forEach(btn => {
+    btn.onclick = () => { ecBarMetric = btn.dataset.em; document.querySelectorAll('#ec-bar-metric-seg button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEcomViews(); };
+  });
+  document.getElementById('ec-plat-sort').onchange = (e) => { ecPlatSort = e.target.value; renderEcomViews(); };
+  document.querySelectorAll('#ec-ord-kind button').forEach(btn => {
+    btn.onclick = () => { ecOrdKind = btn.dataset.ok; document.querySelectorAll('#ec-ord-kind button').forEach(b => b.classList.toggle('is-active', b === btn)); renderEcomViews(); };
+  });
+  document.getElementById('ec-ord-plat').onchange = (e) => { ecOrdPlat = e.target.value; renderEcomViews(); };
+  document.getElementById('ec-ord-search').oninput = (e) => { ecOrdSearch = e.target.value; renderEcomViews(); };
+
+  let pulseLoadSeq = 0;
+  async function loadAll() {
+    const seq = ++pulseLoadSeq;
+    const bq = brandQuery(activeBrandId);
+    const bqAmp = brandQuery(activeBrandId, '&');
+    const [s, an] = await Promise.all([
+      fetch('./api/v1/summary' + bq).then(r => r.json()),
+      fetch(`./api/v1/analytics?days=${curDays}${bqAmp}`).then(r => r.json()),
+    ]);
+    if (seq !== pulseLoadSeq) return;
+    lastAnalytics = an;
+    const aiTotal = Object.values(s.ai_crawler_breakdown || {}).reduce((a, b) => a + b, 0);
+    document.getElementById('k-h').textContent = fmtNum(s.human_visits);
+    document.getElementById('k-ip-sub').textContent = `${s.unique_human_ips} IP`;
+    document.getElementById('k-sl').textContent = fmtNum(s.shortlink_clicks || 0);
+    document.getElementById('k-sl-cnt').textContent = `${s.shortlinks_count || 0} 条`;
+    document.getElementById('k-ai').textContent = fmtNum(aiTotal);
+    document.getElementById('k-dc-sub').textContent = `机房 ${s.datacenter_ip_hits}`;
+    document.getElementById('an-window-sub').textContent = `近 ${curDays} 天真实访问与 AI 抓取趋势`;
+
+    drawPulseChart();
+    if (activeTab === 'traffic') renderWorldMap(an.map_points, an.by_country);
+    document.getElementById('pulse-donuts').innerHTML =
+      renderDonut('网络性质分布', an.network_split || []) +
+      renderDonut('流量类型构成', an.traffic_split || []);
+
+    const srcRows = Object.entries(s.top_utm_sources || {}).map(([k, v]) => ({ raw: k, label: SRC_CN[k] || k, hits: v }));
+    const botRows = Object.entries(s.ai_crawler_breakdown || {}).map(([k, v]) => ({ raw: k, label: k, hits: v }));
+    const pathRows = (an.top_paths || []).map(r => ({ raw: r.path, path: r.path, hits: r.hits }));
+    renderBarList(document.getElementById('src-bars'), srcRows, 'label', 'hits', '', (row) => {
+      hitsCrossFilter = (hitsCrossFilter?.kind === 'src' && hitsCrossFilter.val === row.raw) ? null : { kind: 'src', val: row.raw, label: `来源: ${row.label}` };
+      renderHitsTable();
+      showToast(hitsCrossFilter ? `已按来源「${row.label}」筛选访问流水` : '已清除来源交叉筛选');
+    });
+    const sp3 = an.ai_bot_3split || {};
+    const sp3El = document.getElementById('ai-3split-pills');
+    if (sp3El) {
+      sp3El.innerHTML = `<span class="badge info mono">搜索 ${sp3.ai_search || 0}</span><span class="badge ok mono">实时代理 ${sp3.ai_user_agent || 0}</span><span class="badge purple mono">训练 ${sp3.ai_training || 0}</span>`;
+    }
+    renderBarList(document.getElementById('ai-bars'), botRows, 'label', 'hits', 'purple', (row) => {
+      hitsCrossFilter = (hitsCrossFilter?.kind === 'bot' && hitsCrossFilter.val === row.raw) ? null : { kind: 'bot', val: row.raw, label: `爬虫: ${row.label}` };
+      renderHitsTable();
+      showToast(hitsCrossFilter ? `已按爬虫「${row.label}」筛选访问流水` : '已清除爬虫交叉筛选');
+    });
+    renderBarList(document.getElementById('path-bars'), pathRows, 'path', 'hits', 'green', (row) => {
+      hitsCrossFilter = (hitsCrossFilter?.kind === 'path' && hitsCrossFilter.val === row.raw) ? null : { kind: 'path', val: row.raw, label: `路径: ${row.raw}` };
+      renderHitsTable();
+      showToast(hitsCrossFilter ? `已按路径「${row.raw}」筛选访问流水` : '已清除路径交叉筛选');
+    });
+    const nfList = an.not_found_404 || [];
+    const nfEl = document.getElementById('nf404-box');
+    if (nfEl) {
+      nfEl.innerHTML = nfList.length
+        ? `<div class="card-sub" style="margin-bottom:4px;font-weight:700;color:var(--red);">404 死链雷达 (${nfList.length})</div>` +
+          nfList.slice(0, 5).map(x => `<div class="bar-item" style="padding:4px 8px;background:var(--surface-2);"><span class="lbl mono" style="font-size:11px;">${esc(x.path)}</span><span class="badge err mono">${x.hits}</span></div>`).join('')
+        : '<span class="badge ok">✓ 近期无 404 死链</span>';
+    }
+    renderBarList(document.getElementById('ip-countries-bars'), (an.by_country || []).slice(0, 10), 'name', 'pv', '');
+    renderBarList(document.getElementById('ip-cn-bars'), (an.by_cn_province || []).slice(0, 10), 'name', 'pv', 'green');
+    renderBarList(document.getElementById('ip-isp-bars'), (an.by_isp || []).slice(0, 10), 'name', 'pv', 'amber');
+    renderPulseIpTable();
+
+    const srcSel = document.getElementById('hits-src-filter');
+    if (srcSel) {
+      const srcs = [...new Set((an.recent_hits || []).map(h => h.utm_source || '(direct)'))];
+      srcSel.innerHTML = '<option value="all">全部来源</option>' + srcs.map(k => `<option value="${esc(k)}">${esc(SRC_CN[k] || k)}</option>`).join('');
+      srcSel.value = srcs.includes(hitsSrc) ? hitsSrc : 'all';
+    }
+    renderHitsTable();
+
+    await Promise.allSettled([loadShortlinks(), loadEngagement(), loadCollector(), loadConnectorConfig(), loadEcom()]);
+  }
+
+  async function initMeta() {
+    const jsUrl = new URL('./pulse.js', window.location.href).href;
+    const epUrl = new URL('./api/v1/collect', window.location.href).href;
+    document.getElementById('embed-code').textContent = `<script defer src="${jsUrl}" data-endpoint="${epUrl}"><\/script>`;
+    const whBase = new URL('./api/v1/webhooks/', window.location.href).href;
+    document.getElementById('wh-tbody').innerHTML = [
+      ['Meta (Facebook / Instagram)', `${whBase}meta`, '评论、点赞反应、Messenger 私信（含 GET challenge 校验）'],
+      ['微信公众号', `${whBase}wechat`, '关注、菜单点击、读者私信消息（兼容 XML / JSON）'],
+      ['抖音企业号 (蓝V)', `${whBase}douyin`, '视频评论、私信消息、新关注实时推送'],
+      ['小红书专业号 / 服务商', `${whBase}xiaohongshu`, '笔记评论、私信线索实时推送'],
+      ['Shopify 独立站订单', `${whBase}shopify`, 'orders/create & orders/paid 实时订单 GMV 与 UTM 归因秒推'],
+      ['WooCommerce 订单', `${whBase}woocommerce`, 'order.created & order.completed 实时成交额与来源归因'],
+      ['SHOPLINE / 店匠 / 通用电商', `${whBase}ecommerce`, '任意独立站/有赞/跨境站订单 Webhook 统一入账'],
+    ].map(([p, u, ev]) => `<tr><td><strong>${esc(p)}</strong></td><td><code>${esc(u)}</code></td><td class="card-sub">${esc(ev)}</td></tr>`).join('');
+    const sel = document.getElementById('active-cid');
+    try {
+      const d = await fetch('../../api/v1/attribution' + brandQuery(activeBrandId)).then(r => r.json());
+      const items = d.contents || [];
+      sel.innerHTML = items.length
+        ? items.map(c => `<option value="${esc(c.content_id)}">${esc((c.title || c.content_id).slice(0, 26))}</option>`).join('')
+        : '<option value="cnt_default">默认内容</option>';
+    } catch {
+      sel.innerHTML = '<option value="cnt_default">默认内容</option>';
+    }
+  }
+
+  // Actions
+  document.getElementById('btn-reload').onclick = () => { loadAll(); showToast('已刷新'); };
+  document.getElementById('btn-export-ecom').onclick = () => {
+    const d = lastEcomData || {};
+    const rows = [
+      ...(d.recent_orders || []).map(o => ['实时订单', SRC_CN[o.platform] || o.platform, o.store_name || '', o.product_title || '', o.order_id || '', o.utm_source || o.source_mode || '', o.amount_rmb || 0]),
+      ...(d.recent_snapshots || []).map(s => ['卖家同步', SRC_CN[s.platform] || s.platform, s.store_name || '', s.product_title || '', `UV:${s.uv}/单:${s.orders_count}`, '卖家后台', s.gmv_rmb || 0]),
+    ];
+    downloadCSV('via54-ecommerce-orders.csv', ['类型','平台','店铺','商品','订单号/概要','来源','成交额(RMB)'], rows);
+    showToast(`已导出 ${rows.length} 条电商流水 CSV`);
+  };
+  document.getElementById('btn-top-cfg').onclick = openCfgDrawer;
+  document.getElementById('btn-open-cfg').onclick = openCfgDrawer;
+  document.getElementById('btn-ec-open-cfg').onclick = openCfgDrawer;
+  document.getElementById('btn-close-cfg').onclick = () => document.getElementById('cfg-mask').classList.remove('is-open');
+  document.getElementById('cfg-mask').onclick = (e) => { if (e.target.id === 'cfg-mask') e.target.classList.remove('is-open'); };
+
+  document.getElementById('btn-setup-tikhub-save').onclick = async () => {
+    const inp = document.getElementById('setup-tikhub-input');
+    const val = inp.value.trim();
+    if (!val) return showToast('请先粘贴 TikHub API Key');
+    if (await saveSingleKey('TIKHUB_API_KEY', val)) {
+      inp.value = '';
+      document.getElementById('setup-tikhub-msg').style.color = 'var(--green)';
+      document.getElementById('setup-tikhub-msg').textContent = '已启用：抖音 / 小红书 / 快手 / TikTok / X 已自动切换为 TikHub 服务端直采。';
+    }
+  };
+  document.getElementById('btn-setup-tikhub-test').onclick = () => runTikhubTest('setup-tikhub-input', 'setup-tikhub-msg');
+  document.getElementById('btn-setup-tikhub-clear').onclick = async () => {
+    await saveSingleKey('TIKHUB_API_KEY', '__CLEAR__');
+    document.getElementById('setup-tikhub-msg').textContent = '已清除 TikHub 密钥。';
+  };
+
+  document.getElementById('btn-drw-tikhub-save').onclick = async () => {
+    const inp = document.getElementById('drw-tikhub-input');
+    const val = inp.value.trim();
+    if (!val) return showToast('请先粘贴 TikHub API Key');
+    if (await saveSingleKey('TIKHUB_API_KEY', val)) {
+      inp.value = '';
+      document.getElementById('drw-tikhub-msg').style.color = 'var(--green)';
+      document.getElementById('drw-tikhub-msg').textContent = '已启用：5 大平台通道已自动切换为 TikHub 直采。';
+    }
+  };
+  document.getElementById('btn-drw-tikhub-test').onclick = () => runTikhubTest('drw-tikhub-input', 'drw-tikhub-msg');
+  document.getElementById('btn-drw-tikhub-clear').onclick = async () => {
+    await saveSingleKey('TIKHUB_API_KEY', '__CLEAR__');
+    document.getElementById('drw-tikhub-msg').textContent = '已清除 TikHub 密钥。';
+  };
+
+  document.getElementById('btn-close-qr').onclick = () => document.getElementById('qr-drawer').classList.add('hidden');
+  document.getElementById('btn-copy-embed').onclick = () => {
+    navigator.clipboard?.writeText(document.getElementById('embed-code').textContent);
+    showToast('已复制埋点脚本');
+  };
+
+  document.getElementById('btn-create-sl').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    const plat = document.getElementById('sl-plat').value;
+    const targetUrl = document.getElementById('sl-url').value.trim();
+    const code = document.getElementById('sl-code').value.trim();
+    const r = await fetch('./api/v1/shortlinks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content_id: cid, platform: plat, target_url: targetUrl, code, label: `${SRC_CN[plat] || plat} 推广短链` }),
+    }).then(x => x.json());
+    if (r.error) { showToast('生成失败：' + r.error); return; }
+    document.getElementById('sl-msg').textContent = `已生成短链 ${getShortBase()}${r.code}`;
+    document.getElementById('sl-code').value = '';
+    showToast('短链已创建');
+    await loadAll();
+  };
+
+  document.getElementById('btn-ingest').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    const r = await fetch('./api/v1/ingest/logs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines: document.getElementById('logs').value, default_content_id: cid }),
+    }).then(x => x.json());
+    document.getElementById('ingest-msg').textContent = `解析 ${r.parsed_lines} 条日志（真人 ${r.human_hits} · AI 爬虫 ${r.ai_bot_hits}）`;
+    showToast('日志导入完成');
+    loadAll();
+  };
+
+  // Discreet demo actions
+  document.getElementById('btn-sim-human').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    await fetch('./api/v1/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: '/guides/geo', ip: '198.51.100.12', utm_source: 'xiaohongshu', content_id: cid, user_agent: 'Mozilla/5.0' }) });
+    showToast('已记录 1 次小红书真人访问');
+    loadAll();
+  };
+  document.getElementById('btn-sim-bot').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    await fetch('./api/v1/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: '/guides/geo', ip: '44.208.1.9', content_id: cid, user_agent: 'Mozilla/5.0 (compatible; PerplexityBot/1.0)' }) });
+    showToast('已记录 1 次 Perplexity AI 抓取');
+    loadAll();
+  };
+  document.getElementById('btn-sim-eng').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    const r = await fetch('./api/v1/engagement/ingest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content_id: cid, platform: 'xiaohongshu', post_title: '全渠道增长实测笔记',
+        post_url: 'https://www.xiaohongshu.com/explore/demo-note', source_mode: 'chrome_extension',
+        views: 1680, likes: 124, favorites: 68, comments_count: 19, shares: 27,
+        comments: [
+          { author: '林总监（医疗品牌）', text: '请问这个系统支持私有化部署吗？求链接和企业版报价 Demo。' },
+          { author: '独立站运营小陈', text: '想看下怎么接入独立站和开源教程！' },
+        ],
+      }),
+    }).then(x => x.json());
+    showToast(`小红书互动已回传（自动转入 ${r.leads_forwarded} 条新线索）`);
+    loadAll();
+  };
+  const pullOff = async (plat) => {
+    const cid = document.getElementById('active-cid').value;
+    const r = await fetch('./api/v1/engagement/pull-official', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: plat, content_id: cid, mode: 'dry_run', auto_ingest: true }),
+    }).then(x => x.json());
+    showToast(`${SRC_CN[plat] || plat} 拉取完成（曝光 ${r.views}）`);
+    loadAll();
+  };
+  document.getElementById('btn-track-post').onclick = async () => {
+    const url = document.getElementById('trk-url').value.trim();
+    if (!url) return showToast('请先粘贴作品链接');
+    const cid = document.getElementById('active-cid').value;
+    showToast('正在识别平台并加入追踪…');
+    const r = await fetch('./api/v1/collector/posts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ external_url: url, content_id: cid, poll_now: true }),
+    }).then(x => x.json());
+    if (r.error) return showToast('失败：' + r.error);
+    document.getElementById('trk-url').value = '';
+    showToast(r.latest_views > 0 ? `已加入并实网采集：播放 ${fmtNum(r.latest_views)} · 评论 ${fmtNum(r.latest_comments)}` : `已加入自动追踪（${SRC_CN[r.platform] || r.platform}）`);
+    await loadAll();
+  };
+  document.getElementById('btn-poll-all').onclick = async () => {
+    showToast('正在采集全部可直采作品…');
+    const r = await fetch('./api/v1/collector/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) }).then(x => x.json());
+    showToast(`巡检完成：处理 ${r.polled_count || 0} 条作品`);
+    await loadAll();
+  };
+  document.getElementById('btn-sim-dy-wh').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    const r = await fetch('./api/v1/webhooks/douyin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'create_video_comment',
+        content_id: cid,
+        content: { item_id: '7451234567890', title: '抖音全渠道增长实战', user_nickname: '周经理（制造业）', text: '刷到视频太干货了，请问支持私有化部署吗？求报价和 Demo 联系方式！' },
+      }),
+    }).then(x => x.json());
+    showToast(`抖音蓝V实时 Webhook 已秒推（入库 ${r.ingested_count} 条并自动挖线索）`);
+    await loadAll();
+  };
+  document.getElementById('btn-live-bili').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    showToast('正在实网免登录采集 B站测试视频…');
+    const r = await fetch('./api/v1/collector/posts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ external_url: 'https://www.bilibili.com/video/BV1GJ411x7h7', content_id: cid, poll_now: true }),
+    }).then(x => x.json());
+    showToast(`B站实网直采成功：播放 ${fmtNum(r.latest_views)} · 点赞 ${fmtNum(r.latest_likes)} · 评论 ${fmtNum(r.latest_comments)}`);
+    await loadAll();
+  };
+  document.getElementById('btn-sim-shopify').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    await fetch('./api/v1/ecom/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'product_view', platform: 'shopify', product_title: 'via54 Pro 旗舰降噪耳机', utm_source: 'xiaohongshu', content_id: cid }) });
+    await fetch('./api/v1/ecom/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'add_to_cart', platform: 'shopify', product_title: 'via54 Pro 旗舰降噪耳机', utm_source: 'xiaohongshu', content_id: cid }) });
+    const r = await fetch('./api/v1/webhooks/shopify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: '#SHP-' + Math.floor(1000 + Math.random() * 9000),
+        total_price: '129.00', currency: 'USD',
+        landing_site: `https://shop.via54.net/products/pro-anc?utm_source=xiaohongshu&utm_content=${cid}`,
+        line_items: [{ product_id: 'anc-01', title: 'via54 Pro 旗舰降噪耳机', quantity: 1 }],
+        customer: { first_name: 'Alex' },
+      }),
+    }).then(x => x.json());
+    showToast(`Shopify 订单已秒推（折合 ¥${r.order?.amount_rmb || 0} 并同步总览）`);
+    await loadAll();
+  };
+  document.getElementById('btn-sim-ecom-seller').onclick = async () => {
+    const cid = document.getElementById('active-cid').value;
+    const r = await fetch('./api/v1/ecom/seller/ingest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        platform: 'taobao_tmall', store_name: 'via54 天猫旗舰店',
+        product_url: 'https://detail.tmall.com/item.htm?id=7890123456',
+        product_title: 'via54 Pro 旗舰降噪耳机', content_id: cid,
+        uv: 1860, pv: 4120, add_to_cart: 215, orders_count: 68, gmv_rmb: 61132,
+        rating: 4.9, negative_reviews: 1,
+        questions: [
+          { author: '天猫企业采购', text: '请问支持企业批量采购开专票和私有化定制报价吗？' },
+        ],
+      }),
+    }).then(x => x.json());
+    showToast(`天猫生意参谋同步完成（UV ${fmtNum(r.uv)} · GMV ¥${fmtNum(r.gmv_rmb)} · 新线索 ${r.leads_forwarded}）`);
+    await loadAll();
+  };
+  document.getElementById('btn-pull-yt').onclick = () => pullOff('youtube');
+  document.getElementById('btn-pull-rd').onclick = () => pullOff('reddit');
+
+  initMeta().then(loadAll);
+</script>
+</body>
+</html>
