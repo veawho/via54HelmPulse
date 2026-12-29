@@ -1,4 +1,23 @@
+<!-- via54-gh-hero:start -->
 # via54HelmPulse — 纬舵全域归因与线索雷达
+
+> via54Helm 生态的增长与成交产品线：从访客与 IP 识别 → 短链与社媒采集 → 19 平台电商 GMV → 评论挖线索 → 5 阶段 CRM 成交归因，一条链跑完。
+
+**核心能力**
+
+- `pulse/`（:8103）：1 行 JS 埋点、Natural Earth 地理热力图、住宅/机房 IP 鉴定、短链与二维码、4 路社媒采集、19 平台电商/O2O 漏斗
+- `leads/`（:8105）：全渠道线索收件箱、HOT/WARM/COLD 意图评分、5 阶段 CRM 漏斗与纪要、Stripe 成交回流、`via54OS biz.db` / Twenty CRM 同步
+- 可独立部署：本仓即可跑通整条链，不要求其他产品线同时在线
+
+**快速开始**
+
+```bash
+pip install -e .
+python pulse_ctl.py --only pulse,leads
+```
+
+文档索引：[llms.txt](./llms.txt) · 完整说明见下方原有章节。
+<!-- via54-gh-hero:end -->
 
 <!-- via54Lab-tagline:start -->
 > **哪条评论要买单，哪笔订单谁带来，一眼见底。**

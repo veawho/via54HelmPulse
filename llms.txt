@@ -1,0 +1,17 @@
+# via54HelmPulse
+
+> via54Helm 生态的增长与成交产品线：访客与 IP 识别 → 短链与社媒采集 → 19 平台电商 GMV → 评论挖线索 → 5 阶段 CRM 成交归因。
+
+## 核心文档
+- [README.md](README.md)：产品线定位、包含组件与独立启动方式
+- [CLAUDE.md](CLAUDE.md)：仓库工程约定
+
+## 关键文件路径
+- `pulse_ctl.py`：产品线启动器（`--only pulse,leads`）
+- `pulse/`：埋点、地理热力图、IP 鉴定、短链与二维码、社媒采集、电商漏斗
+- `leads/`：线索收件箱、意图评分、CRM 漏斗与成交回流
+- `shared/`：与生态共享的模块
+- `tests/`：测试
+- `pyproject.toml`：依赖与打包定义
+- `Dockerfile`：容器构建
+- `NOTICE` / `LICENSE`：第三方声明与许可
