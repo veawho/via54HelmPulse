@@ -38,6 +38,15 @@ class TestVia54HelmPulseStandalone(unittest.TestCase):
         st = marvis_bridge.probe_marvis_pro_channel("")
         self.assertEqual(st["status"], "standby")
 
+    def test_public_url_parser_covers_global_sources(self):
+        import collector
+        p_rd, id_rd, _ = collector.parse_post_url("https://www.reddit.com/r/LocalLLaMA/comments/abc123/test_post/")
+        self.assertEqual((p_rd, id_rd), ("reddit", "abc123"))
+        p_gh, _, _ = collector.parse_post_url("https://github.com/veawho/via54Helm")
+        self.assertEqual(p_gh, "independent_site")
+        p_site, _, _ = collector.parse_post_url("https://via54.net/index/blog/geo-llms-txt-jsonld-2026-empirical-guide.html")
+        self.assertEqual(p_site, "independent_site")
+
 
 if __name__ == "__main__":
     unittest.main()
