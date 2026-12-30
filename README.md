@@ -1,3 +1,5 @@
+> **[Merged into `via54Helm` Monorepo (2026-12-30)]** 本仓已并入 [`via54Helm/services/pulse/`](../via54Helm/services/pulse/)，直接复用 `via54Helm/design-system/` 单一 `omni-*` 资产源。本仓保留只读过渡备份。
+
 <!-- via54-gh-hero:start -->
 # via54HelmPulse — 纬舵全域归因与线索雷达
 
